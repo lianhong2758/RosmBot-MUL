@@ -3,6 +3,7 @@ package rosm
 
 import (
 	"runtime/debug"
+	"time"
 
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 	log "github.com/sirupsen/logrus"
@@ -21,16 +22,10 @@ func (ctx *Ctx) RunEvent(types EventType) (block bool) {
 	if ctx.sendNext(types) {
 		return true
 	}
-	//event 
+	//event
 	for _, m := range EventMatch[types] {
-		if m.RulePass(ctx) {
-			m.handler(ctx)
-			log.Debugf("调用插件: %s - 类型: %s", m.PluginNode.Name, types)
-			//return m.block
-			//由于其特殊性,true时返回,false则继续执行
-			if m.block {
-				return m.block
-			}
+		if m.execute(ctx, types) {
+			return true
 		}
 	}
 	return false
@@ -48,20 +43,37 @@ func (ctx *Ctx) RunWord() {
 		return
 	}
 	//关键词触发,不检查block
-	if m, ok := WordMatch[ctx.Being.RawWord]; ok {
-		if m.RulePass(ctx) {
-			m.handler(ctx)
-		}
+	if m, ok := WordMatch[ctx.Text]; ok {
+		m.execute(ctx, "word")
 		return
 	}
-	//正则匹配
 	for _, m := range RegexpMatch {
-		if m.RulePass(ctx) {
-			if m.handler(ctx); m.block {
-				return
-			}
+		if m.execute(ctx, "regexp") {
+			return
 		}
 	}
 	//未匹配时触发
 	ctx.RunEvent("surplus")
+}
+
+func (m *Matcher) execute(ctx *Ctx, kind string) bool {
+	ctx.MatchResult = MatchResult{}
+	if kind == "word" {
+		ctx.Keyword = ctx.Text
+		ctx.Match = []string{ctx.Text}
+	}
+	passed := m.RulePass(ctx)
+	debug := log.IsLevelEnabled(log.DebugLevel)
+	if debug {
+		log.Debugf("[rule] %s 类型=%s 通过=%t", m.PluginNode.Name, kind, passed)
+	}
+	if !passed {
+		return false
+	}
+	if debug {
+		start := time.Now()
+		defer func() { log.Debugf("[plugin] %s 类型=%s 耗时=%s", m.PluginNode.Name, kind, time.Since(start)) }()
+	}
+	m.handler(ctx)
+	return m.block
 }

@@ -1,0 +1,82 @@
+package rosm
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/lianhong2758/RosmBot-MUL/message"
+)
+
+// Ctx 属于一次事件分发。通过指针传递，不要复制已使用的 Ctx。
+type Ctx struct {
+	Event
+	MatchResult
+	Bot    Boter
+	parent context.Context
+	state  sync.Map
+	on     bool
+}
+
+// Event 保存平台归一化后的事件。Raw 仅供平台特有功能读取。
+type Event struct {
+	Type         EventType
+	PlatformType string
+	NoticeType   string
+	MessageID    string
+	Message      message.Message
+	Text         string
+	GroupID      string
+	GuildID      string
+	GroupName    string
+	User         User
+	AtList       []string
+	IsAtMe       bool
+	IsPrivate    bool
+	ReplyID      string
+	Time         time.Time
+	Raw          any
+}
+
+type User struct {
+	ID       string
+	Name     string
+	Nickname string
+	Role     string
+	Avatar   string
+}
+
+func NewCtx(bot Boter, event Event) *Ctx {
+	if event.Text == "" && len(event.Message) > 0 {
+		event.Text = event.Message.ExtractPlainText()
+	}
+	if event.Type == "" {
+		event.Type = "message"
+	}
+	if event.Time.IsZero() {
+		event.Time = time.Now()
+	}
+	if strings.HasPrefix(event.GroupID, "-") {
+		event.IsPrivate = true
+	}
+	return &Ctx{Bot: bot, Event: event}
+}
+
+func (ctx *Ctx) Context() context.Context {
+	if ctx.parent == nil {
+		return context.Background()
+	}
+	return ctx.parent
+}
+
+func (ctx *Ctx) Done() <-chan struct{} { return ctx.Context().Done() }
+
+func (ctx *Ctx) Err() error { return ctx.Context().Err() }
+
+// WithContext 保留事件，创建独立的匹配和临时状态。
+func (ctx *Ctx) WithContext(parent context.Context) *Ctx {
+	return &Ctx{Bot: ctx.Bot, Event: ctx.Event, parent: parent}
+}
+
+func (ctx *Ctx) Card() *BotCard { return ctx.Bot.Card() }

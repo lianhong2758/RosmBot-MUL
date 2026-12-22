@@ -4,9 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
-	
+
 	"github.com/lianhong2758/RosmBot-MUL/tool"
-	log "github.com/sirupsen/logrus"
 )
 
 // Reset 恢复到 0 值
@@ -36,6 +35,5 @@ func (c *Config) SendPayload(wp *WebsocketPayload) error {
 // WrapData 将结构体序列化到 wp.D
 func (wp *WebsocketPayload) WrapData(v any) (err error) {
 	wp.D, err = json.Marshal(v)
-	log.Debugln("[ws]包装 Identify ", string(wp.D))
 	return
 }

@@ -56,7 +56,7 @@ func resolveURI(addr string) (network, address string) {
 // 	return &rosm.Ctx{
 // 		BotType: types,
 // 		Bot:     botMap[botid],
-// 		Being: &rosm.Being{
+// 		Event: rosm.Event{
 // 			GroupID: GroupID,
 // 			GuildID: GuildID,
 // 		},

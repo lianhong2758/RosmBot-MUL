@@ -107,7 +107,7 @@ func (db *model) InsertInt(pluginname, roomid string, i int) (err error) {
 // 查询是否开启插件
 func MatcherIsOn(m *Matcher) func(ctx *Ctx) bool {
 	return func(ctx *Ctx) bool {
-		off, err := PluginDB.FindOff(m.PluginNode.Name, tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID))
+		off, err := PluginDB.FindOff(m.PluginNode.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
 		log.Debugln("[db]PluginIsOn 插件:", m.PluginNode.Name, "Off: ", off, "err: ", err)
 		return (!off && err == nil) || (!m.PluginNode.DefaultOff && err == sql.ErrNullResult)
 	}
@@ -116,7 +116,7 @@ func MatcherIsOn(m *Matcher) func(ctx *Ctx) bool {
 // 查询是否开启插件,传入Plugin
 func PluginIsOn(PluginNode *PluginData) func(ctx *Ctx) bool {
 	return func(ctx *Ctx) bool {
-		off, err := PluginDB.FindOff(PluginNode.Name, tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID))
+		off, err := PluginDB.FindOff(PluginNode.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
 		log.Debugln("[db]PluginIsOn 插件:", PluginNode.Name, "Off: ", off, "err: ", err)
 		return (!off && err == nil) || (!PluginNode.DefaultOff && err == sql.ErrNullResult)
 	}

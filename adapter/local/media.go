@@ -114,7 +114,7 @@ func (bot *Bot) prepareSegments(ctx *rosm.Ctx, segments message.Message) message
 		switch copy.Type {
 		case "replyuser":
 			copy.Type = "reply"
-			copy.Data["id"] = ctx.Being.MsgID
+			copy.Data["id"] = ctx.MessageID
 		case "image", "video":
 			source := copy.Data["file"]
 			if source == "" {

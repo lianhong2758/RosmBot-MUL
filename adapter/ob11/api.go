@@ -35,7 +35,6 @@ func SendGroupMessage(ctx *rosm.Ctx, groupID int64, message interface{}) int64 {
 		"message":  message,
 	}).Data.Get("message_id")
 	if rsp.Exists() {
-		log.Infof("[ob11] [↑][群消息(%v)]: %v (id=%v)", groupID, formatMessage(message), rsp.Int())
 		return rsp.Int()
 	}
 	return 0 // 无法获取返回值
@@ -49,7 +48,6 @@ func SendPrivateMessage(ctx *rosm.Ctx, userID int64, message interface{}) int64 
 		"message": message,
 	}).Data.Get("message_id")
 	if rsp.Exists() {
-		log.Infof("[ob11] [↑][私聊消息(%v)]: %v (id=%v)", userID, formatMessage(message), rsp.Int())
 		return rsp.Int()
 	}
 	return 0 // 无法获取返回值
@@ -57,7 +55,7 @@ func SendPrivateMessage(ctx *rosm.Ctx, userID int64, message interface{}) int64 
 
 // CardOrNickName 从 uid 获取群名片，如果没有则获取昵称
 func CardOrNickName(ctx *rosm.Ctx, uid int64) (name string) {
-	name = GetGroupMemberInfo(ctx, tool.StringToInt64(ctx.Being.GroupID), uid, false).Get("card").String()
+	name = GetGroupMemberInfo(ctx, tool.StringToInt64(ctx.GroupID), uid, false).Get("card").String()
 	if name == "" {
 		name = GetStrangerInfo(ctx, uid, false).Get("nickname").String()
 	}

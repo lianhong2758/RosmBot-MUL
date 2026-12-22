@@ -26,11 +26,11 @@ func init() {
 			if _, ok := emojis[r2]; !ok {
 				return false
 			}
-			ctx.State["emojimix"] = []rune{r1, r2}
+			ctx.Set("emojimix", []rune{r1, r2})
 			return true
 		}
 
-		r := []rune(ctx.Being.RawWord)
+		r := []rune(ctx.Text)
 		if len(r) == 2 {
 			if _, ok := emojis[r[0]]; !ok {
 				return false
@@ -38,13 +38,16 @@ func init() {
 			if _, ok := emojis[r[1]]; !ok {
 				return false
 			}
-			ctx.State["emojimix"] = r
+			ctx.Set("emojimix", r)
 			return true
 		}
 		return false
 
 	}).Handle(func(ctx *rosm.Ctx) {
-		r := ctx.State["emojimix"].([]rune)
+		r, ok := rosm.GetState[[]rune](ctx, "emojimix")
+		if !ok || len(r) < 2 {
+			return
+		}
 		logrus.Debugln("[emojimix] match:", r)
 		r1, r2 := r[0], r[1]
 		u1 := fmt.Sprintf(bed, emojis[r1], r1, r1, r2)

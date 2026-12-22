@@ -10,7 +10,18 @@
 go run . -nolf
 ```
 
-日志会输出实际访问地址。已有 OneBot 适配器仍然启用；如仅测试本地消息，可以在 `main.go` 中注释 OneBot 的空导入。
+启动日志会显示实际访问地址。默认在终端和 data/log/ 记录消息。-nolf 只关闭文件输出，-d 额外显示规则匹配结果和插件耗时。
+
+在 config/rosm.json 中修改以下字段，重启后生效。旧配置缺少的字段使用默认值。
+
+| 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| LogReceive | true | 记录收到的消息 |
+| LogSend | true | 记录成功发送的消息，关闭后仍报告发送失败 |
+| LogMessageContent | true | 关闭后隐藏统一收发日志正文，保留用户和会话标识 |
+| LogMaxLength | 200 | 按 Unicode 字符截断正文，超长追加省略号，非正值使用默认值 |
+
+适配器使用 ctx.Dispatch() 处理外部消息，内部重放使用 ctx.RunWord()。插件使用 ctx.Send() 或 ctx.SendCustom()，直接调用底层平台 API 会绕过统一日志。自定义请求只显示消息类型。插件自行输出的日志不受这些开关控制。
 
 在其他入口中注册时，所有插件应先被导入，`rosm.RosmInit()` 完成后再启动：
 

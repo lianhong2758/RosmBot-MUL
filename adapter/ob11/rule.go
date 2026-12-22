@@ -7,7 +7,7 @@ import (
 // 是否是主人权限
 func OnlyMaster(ctx *rosm.Ctx) bool {
 	for _, v := range ctx.Bot.(*Config).Master {
-		if v == ctx.Being.User.ID {
+		if v == ctx.User.ID {
 			return true
 		}
 	}
@@ -16,18 +16,18 @@ func OnlyMaster(ctx *rosm.Ctx) bool {
 
 // 群主权限以上
 func OnlyOverHost(ctx *rosm.Ctx) bool {
-	return OnlyMaster(ctx) || ctx.State["event"].(*Event).Sender.Role == "owner"
+	return OnlyMaster(ctx) || ctx.User.Role == "owner"
 }
 
 // 管理员权限以上
 func OnlyOverAdministrator(ctx *rosm.Ctx) bool {
-	return OnlyMaster(ctx) || ctx.State["event"].(*Event).Sender.Role == "owner" ||
-		ctx.State["event"].(*Event).Sender.Role == "admin"
+	return OnlyMaster(ctx) || ctx.User.Role == "owner" ||
+		ctx.User.Role == "admin"
 }
 
 // 触发消息是否是回复消息
 func OnlyReply(ctx *rosm.Ctx) bool {
-	return ctx.State["reply"].(string) != ""
+	return ctx.ReplyID != ""
 }
 
 func (c *Config) OnlyReply(ctx *rosm.Ctx) bool {

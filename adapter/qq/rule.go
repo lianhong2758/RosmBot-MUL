@@ -3,29 +3,19 @@ package qq
 import "github.com/lianhong2758/RosmBot-MUL/rosm"
 
 func (c *Config) OnlyReply(ctx *rosm.Ctx) bool {
-	switch ctx.State["type"].(string) {
-	case "C2C_MESSAGE_CREATE":
-		return false
-	case "GROUP_AT_MESSAGE_CREATE":
-		return false
-	case "DIRECT_MESSAGE_CREATE", "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
-		ctx.State["reply"] = ctx.State["event"].(*RawGuildMessage).MessageReference.MessageID
-		return ctx.State["reply"].(string) != ""
-	default:
-		return false
-	}
+	return ctx.ReplyID != ""
 }
 
 // 主人
 func (c *Config) OnlyMaster(ctx *rosm.Ctx) bool {
-	switch ctx.State["type"].(string) {
+	switch ctx.PlatformType {
 	case "C2C_MESSAGE_CREATE":
 		return false
 	case "GROUP_AT_MESSAGE_CREATE":
 		return false
 	case "DIRECT_MESSAGE_CREATE", "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
 		for _, v := range c.Master {
-			if v == ctx.Being.User.ID {
+			if v == ctx.User.ID {
 				return true
 			}
 		}

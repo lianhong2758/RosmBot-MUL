@@ -19,7 +19,7 @@ import (
 var seqcache = ttl.NewCache[string, int](time.Minute * 5)
 
 func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
-	var IsGroup bool = ctx.State["type"].(string) == "GROUP_AT_MESSAGE_CREATE" || ctx.State["type"].(string) == "C2C_MESSAGE_CREATE"
+	var IsGroup bool = ctx.PlatformType == "GROUP_AT_MESSAGE_CREATE" || ctx.PlatformType == "C2C_MESSAGE_CREATE"
 	var msgContent *qqmsg.Content
 	if IsGroup {
 		msgContent = qqmsg.GroupMsgContent(ctx, msg...)
@@ -45,64 +45,56 @@ func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
 	data, _ := json.Marshal(msgContent)
 	url := ""
 	//判断私聊
-	switch ctx.State["type"].(string) {
+	switch ctx.PlatformType {
 	case "GROUP_AT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGroup, ctx.Being.GroupID) //群聊
+		url = fmt.Sprintf(urlSendGroup, ctx.GroupID) //群聊
 	case "C2C_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendPrivate, ctx.Being.User.ID) //私聊
+		url = fmt.Sprintf(urlSendPrivate, ctx.User.ID) //私聊
 	case "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuild, ctx.Being.GroupID) //频道
+		url = fmt.Sprintf(urlSendGuild, ctx.GroupID) //频道
 	case "DIRECT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuildPrivate, ctx.Being.GuildID) //频道私聊
+		url = fmt.Sprintf(urlSendGuildPrivate, ctx.GuildID) //频道私聊
 	}
-	log.Infoln("[↑]["+url+"]", tool.BytesToString(data))
 	data, err := web.Web(clientConst, host+url, http.MethodPost, makeHeard(c.access, c.BotToken.AppId), bytes.NewReader(data))
 	if err != nil {
 		log.Errorln("[send][", host+url, "]", err)
 	}
-	log.Debugln("[send-result]", tool.BytesToString(data))
-	sendState := new(qqmsg.SendState)
-	_ = json.Unmarshal(data, sendState)
-	return rosm.H{"id": sendState.MsgID, "code": func(b bool) string {
-		if b {
-			return "1"
-		}
-		return "0"
-	}(err != nil)}
+	return sendResult(data, err)
 }
 
 func (c *Config) BotSendCustom(ctx *rosm.Ctx, count any) rosm.H {
 	url := ""
 	//判断私聊
-	switch ctx.State["type"].(string) {
+	switch ctx.PlatformType {
 	case "GROUP_AT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGroup, ctx.Being.GroupID) //群聊
+		url = fmt.Sprintf(urlSendGroup, ctx.GroupID) //群聊
 	case "C2C_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendPrivate, ctx.Being.User.ID) //私聊
+		url = fmt.Sprintf(urlSendPrivate, ctx.User.ID) //私聊
 	case "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuild, ctx.Being.GroupID) //频道
+		url = fmt.Sprintf(urlSendGuild, ctx.GroupID) //频道
 	case "DIRECT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuildPrivate, ctx.Being.GuildID) //频道私聊
+		url = fmt.Sprintf(urlSendGuildPrivate, ctx.GuildID) //频道私聊
 	}
-	log.Infoln("[qq] [↑]["+url+"]", count.(string))
 	data, err := web.Web(clientConst, host+url, http.MethodPost, makeHeard(c.access, c.BotToken.AppId), bytes.NewReader(tool.StringToBytes(count.(string))))
 	if err != nil {
 		log.Errorln("[send][", host+url, "]", err)
 	}
-	log.Debugln("[send-result]", tool.BytesToString(data))
-	sendState := new(qqmsg.SendState)
-	_ = json.Unmarshal(data, sendState)
-	return rosm.H{"id": sendState.MsgID, "code": func(b bool) string {
-		if b {
-			return "1"
-		}
-		return "0"
-	}(err != nil)}
+	return sendResult(data, err)
 }
 
 func (c *Config) GetPortraitURI(ctx *rosm.Ctx) string {
-	if r, ok := ctx.State["event"].(*RawGuildMessage); ok {
+	if r, ok := rosm.RawEvent[*RawGuildMessage](ctx); ok {
 		return r.Author.Avatar
 	}
 	return ""
+}
+
+func sendResult(data []byte, err error) rosm.H {
+	var result struct {
+		MsgID string `json:"id"`
+	}
+	if err != nil || json.Unmarshal(data, &result) != nil || result.MsgID == "" {
+		return rosm.H{"code": "1"}
+	}
+	return rosm.H{"id": result.MsgID, "code": "0"}
 }

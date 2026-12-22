@@ -71,32 +71,13 @@ func GetRandBot(bottype string) rosm.Boter {
 
 // 新建上下文
 func NewCtx(bottype, botid, group, guild string) *rosm.Ctx {
-	return &rosm.Ctx{
-		Bot: FindBoter(bottype, botid),
-		Being: &rosm.Being{
-			GroupID: group,
-			GuildID: guild,
-		},
-	}
+	return rosm.NewCtx(FindBoter(bottype, botid), rosm.Event{GroupID: group, GuildID: guild})
 }
 func NewCtxWithPad(bottype, botid, padString string) *rosm.Ctx {
 	gr, gu := tool.SplitPadString(padString)
-	return &rosm.Ctx{
-		Bot: FindBoter(bottype, botid),
-		Being: &rosm.Being{
-			GroupID: gr,
-			GuildID: gu,
-		},
-	}
+	return NewCtx(bottype, botid, gr, gu)
 }
 func NewCtxWithTypeAndPad(botid, typeAndTypeString string) *rosm.Ctx {
 	types, pad := tool.SplitTypeAndPadString(typeAndTypeString)
-	gr, gu := tool.SplitPadString(pad)
-	return &rosm.Ctx{
-		Bot: FindBoter(types, botid),
-		Being: &rosm.Being{
-			GroupID: gr,
-			GuildID: gu,
-		},
-	}
+	return NewCtxWithPad(types, botid, pad)
 }

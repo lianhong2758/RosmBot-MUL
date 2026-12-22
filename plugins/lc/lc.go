@@ -47,7 +47,7 @@ func init() {
 			MEDIUM 1900+
 			HARD 800+
 		*/
-		difficulty := ctx.Being.ResultWord[1]
+		difficulty := ctx.Arg(1)
 		err := GetCsrftoken()
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))

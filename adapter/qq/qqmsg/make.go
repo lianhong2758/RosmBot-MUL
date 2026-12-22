@@ -35,13 +35,11 @@ func GuildMsgContent(ctx *rosm.Ctx, msg ...message.MessageSegment) *Content {
 		case "reply":
 			cnt.Reference = &ReferenceS{ID: message.Data["id"], NeedError: true}
 		case "replyuser":
-			cnt.Reference = &ReferenceS{ID: ctx.Being.MsgID, NeedError: true}
+			cnt.Reference = &ReferenceS{ID: ctx.MessageID, NeedError: true}
 		}
 	}
 	cnt.Text = tool.HideURL(cnt.Text)
-	if ctx.State["id"] != nil {
-		cnt.MsgID = ctx.State["id"].(string)
-	}
+	cnt.MsgID = ctx.MessageID
 	return cnt
 }
 
@@ -69,18 +67,13 @@ func GroupMsgContent(ctx *rosm.Ctx, msg ...message.MessageSegment) *Content {
 		case "reply":
 			cnt.Reference = &ReferenceS{ID: message.Data["id"], NeedError: true}
 		case "replyuser":
-			cnt.Reference = &ReferenceS{ID: ctx.Being.MsgID, NeedError: true}
+			cnt.Reference = &ReferenceS{ID: ctx.MessageID, NeedError: true}
 		case "markdown":
-			var parm []KV = nil
-			if t, ok := ctx.State["kv"]; ok {
-				parm = t.([]KV)
-			}
+			parm, _ := rosm.GetState[[]KV](ctx, "qq.kv")
 			cnt.MarkDown = &MarkDownS{Content: message.Data["content"], ID: message.Data["id"], Params: parm}
 		}
 	}
 	cnt.Text = tool.HideURL(cnt.Text)
-	if ctx.State["id"] != nil {
-		cnt.MsgID = ctx.State["id"].(string)
-	}
+	cnt.MsgID = ctx.MessageID
 	return cnt
 }

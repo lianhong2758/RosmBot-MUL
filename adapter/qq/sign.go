@@ -25,7 +25,6 @@ var clientConst = &http.Client{}
 func AccessToken(appId, appSecret string) (r *AccessTokenStr, err error) {
 	data, _ := json.Marshal(H{"appId": appId, "clientSecret": appSecret})
 	data, err = web.Web(clientConst, urlAccessToken, http.MethodPost, func(req *http.Request) { req.Header.Add("Content-Type", "application/json") }, bytes.NewReader(data))
-	log.Debugln("[AccessToken]", string(data))
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +42,6 @@ func (c *Config) getAccessToken() {
 		for {
 			r, err = AccessToken(c.BotToken.AppId, c.BotToken.AppSecret)
 			if err != nil {
-				log.Debug("[sign]AccessToken", *r)
 				log.Error("[sign]获取AccessToken失败,正在尝试重新获取...")
 				time.Sleep(time.Second * 3)
 				continue
@@ -255,7 +253,7 @@ func (c *Config) Listen() {
 			}
 			continue
 		}
-		log.Debugln("[ws]接收到第", payload.S, "个事件:", payload.Op, ", 类型:", payload.T, ", 数据:", tool.BytesToString(payload.D))
+		log.Debugln("[ws]接收到第", payload.S, "个事件:", payload.Op, ", 类型:", payload.T)
 		c.seq = payload.S
 		//接收的类型进行选择
 		switch payload.Op {
@@ -290,7 +288,7 @@ func (c *Config) Listen() {
 			lastheartbeat = time.Now()
 		case OpCodeHTTPCallbackACK: // Reply
 		default:
-			log.Warnln("[ws]未知事件, 序号:", payload.S, ", Op:", payload.Op, ", 类型:", payload.T, ", 数据:", tool.BytesToString(payload.D))
+			log.Warnln("[ws]未知事件, 序号:", payload.S, ", Op:", payload.Op, ", 类型:", payload.T)
 		}
 	}
 }

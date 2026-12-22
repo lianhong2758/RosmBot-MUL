@@ -25,10 +25,10 @@ var testConfig Config
 
 func TestMain(main *testing.M) {
 	plugin := rosm.Register(&rosm.PluginData{Name: "local-test"})
-	plugin.OnRex(`^local-echo (.*)$`).Handle(func(ctx *rosm.Ctx) { ctx.Send(message.Reply(), message.Text(ctx.Being.ResultWord[1])) })
+	plugin.OnRex(`^local-echo (.*)$`).Handle(func(ctx *rosm.Ctx) { ctx.Send(message.Reply(), message.Text(ctx.Arg(1))) })
 	plugin.OnWord("local-master").SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) { ctx.Send(message.Text("master")) })
 	plugin.OnWord("local-context").Handle(func(ctx *rosm.Ctx) {
-		data, _ := json.Marshal(map[string]any{"user": ctx.Being.User, "group": ctx.Being.GroupID, "guild": ctx.Being.GuildID, "at": ctx.Being.IsAtMe, "admin": ctx.Bot.OnlyOverAdministrator(ctx), "owner": ctx.Bot.OnlyOverHost(ctx), "reply": ctx.Bot.OnlyReply(ctx), "segments": ctx.Message})
+		data, _ := json.Marshal(map[string]any{"user": ctx.User, "group": ctx.GroupID, "guild": ctx.GuildID, "at": ctx.IsAtMe, "admin": ctx.Bot.OnlyOverAdministrator(ctx), "owner": ctx.Bot.OnlyOverHost(ctx), "reply": ctx.Bot.OnlyReply(ctx), "segments": ctx.Message})
 		ctx.Send(message.Text(string(data)))
 	})
 	rosm.RosmInit()
@@ -146,7 +146,7 @@ func TestBrowserMessagePipeline(t *testing.T) {
 		t.Fatal("message ID not recorded by framework")
 	}
 	// 重连游标之后仅重放尚未收到的事件。
-	bot.BotSend(&rosm.Ctx{Being: &rosm.Being{GroupID: "other-room"}}, message.Text("delayed"))
+	bot.BotSend(&rosm.Ctx{Event: rosm.Event{GroupID: "other-room"}}, message.Text("delayed"))
 	reconnected := openEvents(t, bot, fmtSeq(response.Seq))
 	event := awaitEvent(t, reconnected, func(event packet) bool { return event.Kind == "message" })
 	if event.Message.Segments[0].Data["text"] != "delayed" || event.Message.GroupID != "other-room" {
@@ -248,7 +248,7 @@ func TestMediaAndWebAssets(t *testing.T) {
 	if err := os.WriteFile(file, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	ctx := &rosm.Ctx{Being: &rosm.Being{GroupID: "local-room"}}
+	ctx := &rosm.Ctx{Event: rosm.Event{GroupID: "local-room"}}
 	result := bot.BotSend(ctx, message.ImageByte(data), message.Image("file://"+filepath.ToSlash(file)))
 	if result["code"] != "0" {
 		t.Fatal(result)

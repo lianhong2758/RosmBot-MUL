@@ -62,30 +62,33 @@ func init() {
 
 }
 ```
-2获取触发时传送的数据
-```
-//ctx.Being里有所有需要的数据,结构如下
-type Being struct {
-	GroupID    string    //房间号,群号
-	GuildID    string    //如果有需要,存放房间号上级号码
-	GroupName  string    //房间名称,存在上级则存放上级名称
-	User       *UserData //触发事件者信息
-	ATList     []string  //at的id列表
-	MsgID      string    //用于reply,存放消息id
-	IsAtMe     bool      //是否是at机器人触发的事件
-	RawWord    string    //原始消息
-	KeyWord    string    //匹配词
-	ResultWord []string  //匹配结果
-}
+### 2. 事件与参数
 
-//ctx中有上下文传递的信息
-type Ctx struct {
-	Bot     Boter
-	Message message.Message //Message
-	Being   *Being          //常用消息解析,需实现
-	State   map[string]any  //框架中途产生的内容,不固定,即时有效
-}
-```
+通过 ctx.Text、ctx.Message、ctx.User.ID、ctx.MessageID、ctx.GroupID、ctx.GuildID 和 ctx.ReplyID 读取事件。适配器用 rosm.NewCtx(bot, event) 创建上下文，收到消息时调用 ctx.Dispatch()。内部重放用 ctx.RunWord()。
+
+正则匹配的 ctx.Arg(0) 是完整匹配，捕获组从 1 开始。ctx.Arg、ArgInt、ArgInt64、ArgFloat64 和 ArgBool 在越界或转换失败时返回零值。若需要区分非法输入和数字零，请自行解析原字符串。
+
+权限判断使用 ctx.IsMaster()、ctx.IsOwner()、ctx.IsAdmin() 和 ctx.IsReply()，群主和管理员判断包含更高权限。ctx.IsGroup() 用于区分普通群聊。
+
+临时数据使用 ctx.Set(key, value)、ctx.Get(key)、ctx.Delete(key) 或 rosm.GetState[T](ctx, key)。原始事件使用 rosm.RawEvent[T](ctx)。每次分发使用独立的上下文，避免复制已使用的 Ctx。
+
+### 多轮交互
+
+ctx.SessionKey() 区分平台、机器人、频道、房间、私聊和用户。ctx.RoomKey() 可用于群共享状态，ctx.UserKey() 可用于跨房间的用户状态。对应的 SameSession、SameRoom、SameUser 方法返回规则。
+
+~~~go
+en.OnWord("确认昵称").Handle(func(ctx *rosm.Ctx) {
+    reply, err := ctx.Ask("请输入昵称", 30*time.Second)
+    if err != nil { return }
+    ok, err := ctx.Confirm("确认使用该昵称？请回复是或否", 30*time.Second)
+    if err == nil && ok {
+        ctx.Send(message.Text("昵称已确认：", reply.Text))
+    }
+})
+~~~
+
+WaitNext、Ask 和 Confirm 默认只消费同一会话的下一条匹配消息。WaitNext 和 Ask 可附加规则。Confirm 会跳过无法识别的回复。通过 ctx.WithContext(parent) 创建带取消信号的新上下文，事件数据只读共享，临时状态及匹配结果独立。发送本身是同步操作，等待超时无法中断正在执行的底层发送。
+
 3发送消息
 ```
 1)文本或者图片消息
@@ -95,12 +98,12 @@ message包里为通用的结构,可以在任意平台使用
 其中文本消息用message.Text(any)
 byte图片用message.ImageByte(img []byte)
 at用message.AT(id string)
-reply用message.reply()
+reply用message.Reply()
 其余看源码学习...
 ```
 4更改发送房间
 ```
-ctx.Being.GroupID/RoomID2用于发送消息的房间索引,可以直接修改这里的数据
+为目标房间创建新上下文，设置对应的 GroupID 和 GuildID，避免修改原事件。
 ```
 5部分接口(可能存在没有及时更新,导致调用出错的情况,如有请反馈)
 ```

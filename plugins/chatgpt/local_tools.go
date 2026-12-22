@@ -56,7 +56,7 @@ func (tool LocalTool) authorize(ctx *rosm.Ctx) error {
 	}
 	if tool.Plugin != "" {
 		plugin, ok := rosm.GetPlugins()[tool.Plugin]
-		if !ok || ctx == nil || ctx.Being == nil || !rosm.PluginIsOn(plugin)(ctx) {
+		if !ok || ctx == nil || !rosm.PluginIsOn(plugin)(ctx) {
 			return fmt.Errorf("plugin %q is unavailable or disabled", tool.Plugin)
 		}
 	}
@@ -72,10 +72,10 @@ func init() {
 			if len(args) != 0 {
 				return nil, fmt.Errorf("expected empty args; user identity is supplied by the bot")
 			}
-			if ctx == nil || ctx.Being == nil || ctx.Being.User == nil {
+			if ctx == nil || ctx.User.ID == "" {
 				return nil, fmt.Errorf("missing current user")
 			}
-			return []string{ctx.Being.User.ID}, nil
+			return []string{ctx.User.ID}, nil
 		}},
 		{Name: "public.wallet.add", MasterOnly: true, Description: "主人权限：增减钱包余额。args=[uid,整数变动金额]。"},
 		{Name: "public.wallet.list", MasterOnly: true, Description: "主人权限：查询指定用户钱包排序。args=[asc或desc,uid1,uid2,...]。"},

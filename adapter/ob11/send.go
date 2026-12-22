@@ -2,6 +2,7 @@ package ob11
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
@@ -16,17 +17,17 @@ func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
 		logrus.Warn("[↑]消息为空")
 		return rosm.H{}
 	}
-	t := MakeMsgContent(ctx, msg...)
+	t := MakeMsgContent(ctx, slices.Clone(msg)...)
 	if t[0].Type == "node" {
-		if ctx.Being.GroupID[0:1] != "-" {
-			return rosm.H{"id": SendGroupForwardMessage(ctx, tool.StringToInt64(ctx.Being.GroupID), t).Get("message_id").String(), "code": "0"}
+		if ctx.GroupID[0:1] != "-" {
+			return sendResult(SendGroupForwardMessage(ctx, tool.StringToInt64(ctx.GroupID), t).Get("message_id").String())
 		}
-		return rosm.H{"id": SendPrivateForwardMessage(ctx, tool.StringToInt64(ctx.Being.GroupID), t).Get("message_id").String(), "code": "0"}
+		return sendResult(SendPrivateForwardMessage(ctx, tool.StringToInt64(ctx.GroupID), t).Get("message_id").String())
 	}
-	if ctx.Being.GroupID[0:1] != "-" {
-		return rosm.H{"id": tool.Int64ToString(SendGroupMessage(ctx, tool.StringToInt64(ctx.Being.GroupID), t)), "code": "0"}
+	if ctx.GroupID[0:1] != "-" {
+		return sendResult(tool.Int64ToString(SendGroupMessage(ctx, tool.StringToInt64(ctx.GroupID), t)))
 	}
-	return rosm.H{"id": tool.Int64ToString(SendPrivateMessage(ctx, tool.StringToInt64(ctx.Being.GroupID[1:]), t)), "code": "0"}
+	return sendResult(tool.Int64ToString(SendPrivateMessage(ctx, tool.StringToInt64(ctx.GroupID[1:]), t)))
 }
 
 func (c *Config) BotSendCustom(ctx *rosm.Ctx, Count any) rosm.H {
@@ -37,12 +38,12 @@ func (c *Config) BotSendCustom(ctx *rosm.Ctx, Count any) rosm.H {
 	if c, ok := Count.(string); ok {
 		Count = UnescapeCQCodeText(c)
 	}
-	if ctx.Being.GroupID[0:1] != "-" {
-		return rosm.H{"id": tool.Int64ToString(SendGroupMessage(ctx, tool.StringToInt64(ctx.Being.GroupID),
-			UnescapeCQCodeText(Count.(string)))), "code": "0"}
+	if ctx.GroupID[0:1] != "-" {
+		return sendResult(tool.Int64ToString(SendGroupMessage(ctx, tool.StringToInt64(ctx.GroupID),
+			UnescapeCQCodeText(Count.(string)))))
 	} else {
-		return rosm.H{"id": tool.Int64ToString(SendPrivateMessage(ctx, tool.StringToInt64(ctx.Being.GroupID[1:]),
-			UnescapeCQCodeText(Count.(string)))), "code": "0"}
+		return sendResult(tool.Int64ToString(SendPrivateMessage(ctx, tool.StringToInt64(ctx.GroupID[1:]),
+			UnescapeCQCodeText(Count.(string)))))
 	}
 }
 
@@ -64,7 +65,7 @@ func MakeMsgContent(ctx *rosm.Ctx, msg ...message.MessageSegment) message.Messag
 			msg[k].Data = rosm.H{"file": ImageAnalysis(message.Data["file"])}
 		case "replyuser":
 			msg[k].Type = "reply"
-			msg[k].Data = rosm.H{"id": ctx.Being.MsgID}
+			msg[k].Data = rosm.H{"id": ctx.MessageID}
 		case "link":
 			msg[k].Type = "text"
 			msg[k].Data = rosm.H{"text": fmt.Sprintf("%s:\n%s", message.Data["text"], message.Data["url"])}
@@ -92,5 +93,12 @@ func ImageAnalysis(data string) (url string) {
 }
 
 func (c *Config) GetPortraitURI(ctx *rosm.Ctx) string {
-	return "http://q4.qlogo.cn/g?b=qq&nk=" + ctx.Being.User.ID + "&s=640"
+	return "http://q4.qlogo.cn/g?b=qq&nk=" + ctx.User.ID + "&s=640"
+}
+
+func sendResult(id string) rosm.H {
+	if id == "" || id == "0" {
+		return rosm.H{"code": "1"}
+	}
+	return rosm.H{"id": id, "code": "0"}
 }

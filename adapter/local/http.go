@@ -192,13 +192,18 @@ func (bot *Bot) receive(w http.ResponseWriter, r *http.Request) {
 	}
 	entry := Entry{ID: id, Direction: "user", Time: time.Now(), UserID: input.UserID, UserName: input.UserName, GroupID: input.GroupID, GuildID: input.GuildID, ReplyTo: input.ReplyTo, Segments: segments}
 	bot.hub.publish(packet{Kind: "message", Message: &entry})
-	ctx := &rosm.Ctx{Bot: bot, Being: &rosm.Being{GroupID: input.GroupID, GuildID: input.GuildID, GroupName: "本地测试", User: &rosm.UserData{ID: input.UserID, Name: input.UserName}, RawWord: strings.TrimLeft(input.Text, " "), MsgID: id, IsAtMe: input.AtMe || strings.HasPrefix(input.GroupID, "-")}, Message: segments[contentStart:], State: map[string]any{"role": input.Role, "reply": input.ReplyTo, "event": input}}
+	ctx := rosm.NewCtx(bot, rosm.Event{
+		GroupID: input.GroupID, GuildID: input.GuildID, GroupName: "本地测试",
+		User: rosm.User{ID: input.UserID, Name: input.UserName, Role: input.Role},
+		Text: strings.TrimLeft(input.Text, " "), MessageID: id, IsAtMe: input.AtMe || strings.HasPrefix(input.GroupID, "-"),
+		Message: segments[contentStart:], ReplyID: input.ReplyTo, Raw: input,
+	}).WithContext(bot.lifetime)
 	if input.AtMe {
-		ctx.Being.ATList = []string{bot.card.BotID}
+		ctx.AtList = []string{bot.card.BotID}
 	}
 	go func() {
 		defer func() { <-bot.active; bot.hub.publish(packet{Kind: "done", MessageID: id}) }()
-		ctx.RunWord()
+		ctx.Dispatch()
 	}()
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": id})
 }

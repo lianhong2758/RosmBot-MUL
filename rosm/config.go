@@ -74,10 +74,14 @@ func GetRosmConfig() *RosmConfig {
 }
 
 var config = &RosmConfig{
-	LogLevel:   logrus.InfoLevel,
-	ApiTimeout: 30,
-	BotName:    []string{"雪儿", "梦雪"},
-	CmdStar:    []string{"/", ""},
+	LogLevel:          logrus.InfoLevel,
+	LogReceive:        true,
+	LogSend:           true,
+	LogMessageContent: true,
+	LogMaxLength:      200,
+	ApiTimeout:        30,
+	BotName:           []string{"雪儿", "梦雪"},
+	CmdStar:           []string{"/", ""},
 }
 
 func init() {
@@ -91,10 +95,14 @@ func init() {
 }
 
 type RosmConfig struct {
-	LogLevel   logrus.Level
-	ApiTimeout int      //s
-	BotName    []string //botName
-	CmdStar    []string //命令的起始标记
+	LogLevel          logrus.Level
+	LogReceive        bool
+	LogSend           bool
+	LogMessageContent bool
+	LogMaxLength      int
+	ApiTimeout        int      //s
+	BotName           []string //botName
+	CmdStar           []string //命令的起始标记
 }
 
 func GetRandBotName() string {

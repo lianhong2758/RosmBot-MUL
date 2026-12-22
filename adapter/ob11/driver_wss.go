@@ -14,7 +14,7 @@ import (
 	"unsafe"
 
 	"github.com/RomiChan/websocket"
- 
+
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 	log "github.com/sirupsen/logrus"
 	"github.com/tidwall/gjson"
@@ -170,7 +170,7 @@ func (wss *WSServer) Listen(config *Config) {
 	}
 }
 
-func (wssc *WSSCaller) listen(handler func([]byte,  APICaller)) {
+func (wssc *WSSCaller) listen(handler func([]byte, APICaller)) {
 	for {
 		t, payload, err := wssc.conn.ReadMessage()
 		if err != nil { // reconnect
@@ -183,9 +183,9 @@ func (wssc *WSSCaller) listen(handler func([]byte,  APICaller)) {
 		}
 		rsp := gjson.Parse(tool.BytesToString(payload))
 		if rsp.Get("echo").Exists() { // 存在echo字段，是api调用的返回
-			log.Debug("[wss] 接收到API调用返回: ", strings.TrimSpace(tool.BytesToString(payload)))
+			log.Debug("[wss] API 响应字节数: ", len(payload))
 			if c, ok := wssc.seqMap.LoadAndDelete(rsp.Get("echo").Uint()); ok {
-				c <-  APIResponse{ // 发送api调用响应
+				c <- APIResponse{ // 发送api调用响应
 					Status:  rsp.Get("status").String(),
 					Data:    rsp.Get("data"),
 					Msg:     rsp.Get("msg").Str,
@@ -200,7 +200,7 @@ func (wssc *WSSCaller) listen(handler func([]byte,  APICaller)) {
 		if rsp.Get("meta_event_type").Str == "heartbeat" { // 忽略心跳事件
 			continue
 		}
-		log.Debug("[wss] 接收到事件: ", tool.BytesToString(payload))
+		log.Debug("[wss] 接收到事件，字节数: ", len(payload))
 		handler(payload, wssc)
 	}
 }
@@ -210,8 +210,8 @@ func (wssc *WSSCaller) nextSeq() uint64 {
 }
 
 // CallApi 发送ws请求
-func (wssc *WSSCaller) CallApi(req  APIRequest) ( APIResponse, error) {
-	ch := make(chan  APIResponse, 1)
+func (wssc *WSSCaller) CallApi(req APIRequest) (APIResponse, error) {
+	ch := make(chan APIResponse, 1)
 	req.Echo = wssc.nextSeq()
 	wssc.seqMap.Store(req.Echo, ch)
 
@@ -223,7 +223,7 @@ func (wssc *WSSCaller) CallApi(req  APIRequest) ( APIResponse, error) {
 		log.Warn("[wss] 向WebsocketServer发送API请求失败: ", err.Error())
 		return nullResponse, err
 	}
-	log.Debug("[wss] 向服务器发送请求: ", &req)
+	log.Debug("[wss] 向服务器发送请求: ", req.Action)
 
 	select { // 等待数据返回
 	case rsp, ok := <-ch:

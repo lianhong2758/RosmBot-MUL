@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -118,7 +117,7 @@ func (ws *WSClient) Listen(config *Config) {
 		}
 		rsp := gjson.Parse(tool.BytesToString(payload))
 		if rsp.Get("echo").Exists() { // 存在echo字段，是api调用的返回
-			log.Debug("[ws] 接收到API调用返回: ", strings.TrimSpace(tool.BytesToString(payload)))
+			log.Debug("[ws] API 响应字节数: ", len(payload))
 			if c, ok := ws.seqMap.LoadAndDelete(rsp.Get("echo").Uint()); ok {
 				c <- APIResponse{ // 发送api调用响应
 					Status:  rsp.Get("status").String(),
@@ -135,7 +134,7 @@ func (ws *WSClient) Listen(config *Config) {
 		if rsp.Get("meta_event_type").Str == "heartbeat" { // 忽略心跳事件
 			continue
 		}
-		log.Debug("[ws] 接收到事件: ", tool.BytesToString(payload))
+		log.Debug("[ws] 接收到事件，字节数: ", len(payload))
 		config.processEvent(payload, ws)
 	}
 }
@@ -158,7 +157,7 @@ func (ws *WSClient) CallApi(req APIRequest) (APIResponse, error) {
 		log.Warn("[ws] 向WebsocketServer发送API请求失败: ", err.Error())
 		return nullResponse, err
 	}
-	log.Debug("[ws] 向服务器发送请求: ", &req)
+	log.Debug("[ws] 向服务器发送请求: ", req.Action)
 
 	select { // 等待数据返回
 	case rsp, ok := <-ch:

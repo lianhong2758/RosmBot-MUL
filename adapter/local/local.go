@@ -2,6 +2,7 @@
 package local
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -38,6 +39,8 @@ type Bot struct {
 	url       string
 	closed    bool
 	done      chan struct{}
+	lifetime  context.Context
+	cancel    context.CancelFunc
 	hub       eventHub
 	media     mediaStore
 	active    chan struct{}
@@ -72,7 +75,8 @@ func New(cfg Config) (*Bot, error) {
 		}
 	}
 	cfg.Master = slices.Clone(cfg.Master)
-	return &Bot{config: cfg, card: rosm.BotCard{MUL: rosm.MUL{BotType: BotType, BotID: cfg.BotID}, Master: slices.Clone(cfg.Master)}, done: make(chan struct{}), active: make(chan struct{}, 32)}, nil
+	lifetime, cancel := context.WithCancel(context.Background())
+	return &Bot{lifetime: lifetime, cancel: cancel, config: cfg, card: rosm.BotCard{MUL: rosm.MUL{BotType: BotType, BotID: cfg.BotID}, Master: slices.Clone(cfg.Master)}, done: make(chan struct{}), active: make(chan struct{}, 32)}, nil
 }
 
 func (bot *Bot) Card() *rosm.BotCard { return &bot.card }
@@ -125,6 +129,7 @@ func (bot *Bot) Close() error {
 		return nil
 	}
 	bot.closed = true
+	bot.cancel()
 	close(bot.done)
 	if bot.server == nil {
 		return nil
@@ -134,7 +139,7 @@ func (bot *Bot) Close() error {
 }
 
 func (bot *Bot) OnlyMaster(ctx *rosm.Ctx) bool {
-	return ctx != nil && ctx.Being != nil && ctx.Being.User != nil && slices.Contains(bot.card.Master, ctx.Being.User.ID)
+	return ctx != nil && slices.Contains(bot.card.Master, ctx.User.ID)
 }
 
 func (bot *Bot) OnlyOverHost(ctx *rosm.Ctx) bool {
@@ -147,22 +152,20 @@ func (bot *Bot) OnlyReply(ctx *rosm.Ctx) bool {
 	if ctx == nil {
 		return false
 	}
-	reply, _ := ctx.State["reply"].(string)
-	return reply != ""
+	return ctx.ReplyID != ""
 }
 
 func roleOf(ctx *rosm.Ctx) string {
 	if ctx == nil {
 		return ""
 	}
-	role, _ := ctx.State["role"].(string)
-	return role
+	return ctx.User.Role
 }
 
 func (bot *Bot) GetPortraitURI(*rosm.Ctx) string { return bot.URL() + "/avatar.png" }
 
 func (bot *Bot) BotSend(ctx *rosm.Ctx, segments ...message.MessageSegment) rosm.H {
-	if ctx == nil || ctx.Being == nil || len(segments) == 0 {
+	if ctx == nil || len(segments) == 0 {
 		return rosm.H{"code": "1", "state": "empty message or context"}
 	}
 	select {
@@ -170,7 +173,7 @@ func (bot *Bot) BotSend(ctx *rosm.Ctx, segments ...message.MessageSegment) rosm.
 		return rosm.H{"code": "1", "state": "local adapter closed"}
 	default:
 	}
-	entry := Entry{ID: uuid.NewString(), Direction: "bot", Time: time.Now(), UserID: bot.card.BotID, UserName: "RosmBot", GroupID: ctx.Being.GroupID, GuildID: ctx.Being.GuildID, ReplyTo: ctx.Being.MsgID}
+	entry := Entry{ID: uuid.NewString(), Direction: "bot", Time: time.Now(), UserID: bot.card.BotID, UserName: "RosmBot", GroupID: ctx.GroupID, GuildID: ctx.GuildID, ReplyTo: ctx.MessageID}
 	entry.Segments = bot.prepareSegments(ctx, segments)
 	bot.hub.publish(packet{Kind: "message", Message: &entry})
 	return rosm.H{"id": entry.ID, "code": "0", "state": "ok"}

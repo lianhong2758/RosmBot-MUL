@@ -17,53 +17,40 @@ func (c *Config) process(e *Event) {
 	case "message", "message_sent":
 		c.preprocessMessageEvent(e)
 		mess := Message(e.Message).CQString()
-		log.Debugf("Event: %+v\n", e)
 		switch e.MessageType {
 		// 私聊信息
 		case "private":
-			log.Infof("[ob11] [↓][私聊消息][%v] : %v", e.Sender.String(), e.RawMessage)
-			ctx := &rosm.Ctx{
-				Being: &rosm.Being{
-					GuildID: "",
-					GroupID: "-" + tool.Int64ToString(e.Sender.ID),
-					RawWord: mess,
-					User: &rosm.UserData{
-						Name: e.Sender.NickName,
-						ID:   tool.Int64ToString(e.Sender.ID),
-					},
-					MsgID: tool.BytesToString(e.RawMessageID),
+			ctx := rosm.NewCtx(c, rosm.Event{
+				GuildID: "",
+				GroupID: "-" + tool.Int64ToString(e.Sender.ID),
+				Text:    mess,
+				User: rosm.User{
+					Name: e.Sender.NickName, Role: e.Sender.Role,
+					ID: tool.Int64ToString(e.Sender.ID),
 				},
-				State:   map[string]any{"event": e},
-				Message: e.Message,
-				Bot:     c,
-			}
-			ctx.Being.IsAtMe = true
-			ctx.RunWord()
+				MessageID: tool.BytesToString(e.RawMessageID),
+				Message:   e.Message, Raw: e, Type: e.PostType, PlatformType: e.MessageType, NoticeType: e.NoticeType, ReplyID: e.ReplyMessageID,
+			})
+			ctx.IsAtMe = true
+			ctx.Dispatch()
 		// 群聊信息
 		case "group":
-			log.Infof("[ob11] [↓][群(%v)消息][%v] : %v", e.GroupID, e.Sender.String(), e.RawMessage)
-			ctx := &rosm.Ctx{
-				Being: &rosm.Being{
-					GuildID: e.ChannelID,
-					GroupID: tool.Int64ToString(e.GroupID) + e.GuildID,
-					RawWord: mess,
-					User: &rosm.UserData{
-						Name: e.Sender.NickName,
-						ID:   tool.Int64ToString(e.Sender.ID),
-					},
-					MsgID:  tool.BytesToString(e.RawMessageID),
-					ATList: e.AtList,
+			ctx := rosm.NewCtx(c, rosm.Event{
+				GuildID: e.ChannelID,
+				GroupID: tool.Int64ToString(e.GroupID) + e.GuildID,
+				Text:    mess,
+				User: rosm.User{
+					Name: e.Sender.NickName, Role: e.Sender.Role,
+					ID: tool.Int64ToString(e.Sender.ID),
 				},
-				State:   map[string]any{"event": e, "reply": e.ReplyMessageID},
-				Message: e.Message,
-				Bot:     c,
-			}
-			ctx.Being.IsAtMe = e.IsToMe
-			//log.Debugf("%+v\n", ctx.Being)
-			//log.Println(ctx.Being.Word)
-			ctx.RunWord()
+				MessageID: tool.BytesToString(e.RawMessageID),
+				AtList:    e.AtList,
+				Message:   e.Message, Raw: e, Type: e.PostType, PlatformType: e.MessageType, NoticeType: e.NoticeType, ReplyID: e.ReplyMessageID,
+			})
+			ctx.IsAtMe = e.IsToMe
+			ctx.Dispatch()
 		case "guild":
-			log.Infof("[ob11] [↓][频道(%v)(%v-%v)消息][%v] : %v", e.GroupID, e.GuildID, e.ChannelID, e.Sender.String(), e.Message)
+			log.Debug("[ob11] 未分发的频道事件")
 			// if e.MessageType == "guild" {
 			// 	uid = e.TinyID
 			// }
@@ -77,34 +64,25 @@ func (c *Config) process(e *Event) {
 		preprocessNoticeEvent(e)
 		log.Infof("[ob11] [↓][事件 %v]: %v", e.GroupID, e.NoticeType)
 		//https://github.com/botuniverse/onebot-11/blob/master/event/notice.md
-		ctx := &rosm.Ctx{
-			Being: &rosm.Being{
-				GuildID: e.ChannelID,
-				GroupID: tool.Int64ToString(e.GroupID) + e.GuildID,
-				User: &rosm.UserData{
-					ID: tool.Int64ToString(e.UserID),
-				},
-				MsgID: tool.BytesToString(e.RawMessageID),
+		ctx := rosm.NewCtx(c, rosm.Event{
+			GuildID: e.ChannelID,
+			GroupID: tool.Int64ToString(e.GroupID) + e.GuildID,
+			User: rosm.User{
+				ID: tool.Int64ToString(e.UserID),
 			},
-			State:   map[string]any{"event": e, "notice_type": e.NoticeType},
-			Message: e.Message,
-			Bot:     c,
-		}
-		log.Debug(ctx)
+			MessageID: tool.BytesToString(e.RawMessageID),
+			Message:   e.Message, Raw: e, Type: e.PostType, PlatformType: e.MessageType, NoticeType: e.NoticeType, ReplyID: e.ReplyMessageID,
+		})
+
 		ctx.RunEvent("notice")
 	case "request": //好有请求
-		ctx := &rosm.Ctx{
-
-			Being: &rosm.Being{
-				User: &rosm.UserData{
-					ID: tool.Int64ToString(e.UserID),
-				},
+		ctx := rosm.NewCtx(c, rosm.Event{
+			User: rosm.User{
+				ID: tool.Int64ToString(e.UserID),
 			},
-			State:   map[string]any{"event": e},
-			Message: e.Message,
-			Bot:     c,
-		}
-		log.Debug(ctx)
+			Message: e.Message, Raw: e, Type: e.PostType, PlatformType: e.MessageType, NoticeType: e.NoticeType, ReplyID: e.ReplyMessageID,
+		})
+
 		ctx.RunEvent("request")
 	default:
 		log.Warningf("Cannot Parse 'message' event -> %s", e.PostType)

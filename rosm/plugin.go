@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/FloatTech/ttl"
-	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/lianhong2758/RosmBot-MUL/tool/rate"
 	log "github.com/sirupsen/logrus"
@@ -162,12 +161,6 @@ func (p *PluginData) OnSurplusMessage() *Matcher {
 	return m
 }
 
-// 模板匹配消息
-func (p *PluginData) OnTemplate(msg ...message.MessageSegment) *Matcher {
-	m := p.OnAllMessage().SetRule(TemplateRule(msg...))
-	return m
-}
-
 // "data/xxx/"+
 func (p *PluginData) GetFolder() string {
 	return p.DataFolder
@@ -205,7 +198,7 @@ func (m *Matcher) mulRule() Rule {
 			return true
 		}
 		for _, value := range m.mul {
-			if value == ctx.Bot.Card().BotType {
+			if value == ctx.Card().BotType {
 				return true
 			}
 		}
@@ -228,24 +221,6 @@ func (m *Matcher) Limit(limiterfn func(*Ctx) *rate.Limiter, postfn ...func(*Ctx)
 		return false
 	})
 	return m
-}
-
-// 快捷发送消息
-func (ctx *Ctx) Send(m ...message.MessageSegment) H {
-	MessagesMu.Lock()
-	defer MessagesMu.Unlock()
-	h := ctx.Bot.BotSend(ctx, m...)
-	if h["id"] != "" {
-		MessagesMapCache.Set(ctx.Being.MsgID, append([]string{h["id"]}, MessagesMapCache.Get(ctx.Being.MsgID)...))
-	}
-	return h
-}
-
-// 通过记录的回复id查找触发id
-func GetMessageIDFormMapCache(id string) []string {
-	MessagesMu.Lock()
-	defer MessagesMu.Unlock()
-	return MessagesMapCache.Get(id)
 }
 
 func Display() {

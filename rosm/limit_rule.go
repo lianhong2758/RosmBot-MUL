@@ -4,14 +4,13 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/lianhong2758/RosmBot-MUL/tool/rate"
 )
 
 // defaultLimiterManager 默认限速器管理
 //
 //	每 10s 5次触发
-var defaultLimiterManager = rate.NewManager[string](time.Second*10, 5)
+var defaultLimiterManager = rate.NewManager[SessionKey](time.Second*10, 5)
 
 type fakeLM struct {
 	limiters unsafe.Pointer
@@ -32,24 +31,24 @@ func SetDefaultLimiterManagerParam(interval time.Duration, burst int) {
 //
 //	按用户限制
 func LimitByUser(ctx *Ctx) *rate.Limiter {
-	return defaultLimiterManager.Load(ctx.Being.User.ID)
+	return defaultLimiterManager.Load(ctx.UserKey())
 }
 
 // LimitByGroup 默认限速器 每 10s 5次触发
 //
 //	按群号限制
 func LimitByGroup(ctx *Ctx) *rate.Limiter {
-	return defaultLimiterManager.Load(tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID))
+	return defaultLimiterManager.Load(ctx.RoomKey())
 }
 
 // LimiterManager 自定义限速器管理
 type LimiterManager struct {
-	m *rate.LimiterManager[string]
+	m *rate.LimiterManager[SessionKey]
 }
 
 // NewLimiterManager 新限速器管理
 func NewLimiterManager(interval time.Duration, burst int) (m LimiterManager) {
-	m.m = rate.NewManager[string](interval, burst)
+	m.m = rate.NewManager[SessionKey](interval, burst)
 	return
 }
 
@@ -57,12 +56,12 @@ func NewLimiterManager(interval time.Duration, burst int) (m LimiterManager) {
 //
 //	按用户限制
 func (m LimiterManager) LimitByUser(ctx *Ctx) *rate.Limiter {
-	return m.m.Load(ctx.Being.User.ID)
+	return m.m.Load(ctx.UserKey())
 }
 
 // LimitByGroup 自定义限速器
 //
 //	按群号限制
 func (m LimiterManager) LimitByGroup(ctx *Ctx) *rate.Limiter {
-	return m.m.Load(tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID))
+	return m.m.Load(ctx.RoomKey())
 }
