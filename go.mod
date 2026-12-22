@@ -3,7 +3,6 @@ module github.com/lianhong2758/RosmBot-MUL
 go 1.24.0
 
 require (
-	github.com/FloatTech/floatbox v0.0.0-20240505082030-226ec6713e14
 	github.com/FloatTech/sqlite v1.6.3
 	github.com/FloatTech/ttl v0.0.0-20240716161252-965925764562
 	github.com/PuerkitoBio/goquery v1.8.0
@@ -19,24 +18,17 @@ require (
 )
 
 require (
-	github.com/RomiChan/syncx v0.0.0-20240418144900-b7402ffdebc7 // indirect
 	github.com/alecthomas/chroma/v2 v2.20.0 // indirect
 	github.com/andybalholm/cascadia v1.3.1 // indirect
 	github.com/dlclark/regexp2 v1.11.5 // indirect
 	github.com/dustin/go-humanize v1.0.0 // indirect
-	github.com/fumiama/cron v1.3.0 // indirect
-	github.com/fumiama/go-base16384 v1.7.0 // indirect
-	github.com/fumiama/go-registry v0.2.6 // indirect
-	github.com/fumiama/go-simple-protobuf v0.1.0 // indirect
-	github.com/fumiama/gofastTEA v0.0.10 // indirect
-	github.com/fumiama/terasu v0.0.0-20241027183601-987ab91031ce // indirect
 	github.com/go-fonts/dejavu v0.3.4 // indirect
 	github.com/google/jsonschema-go v0.4.2 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
-	github.com/pbnjay/memory v0.0.0-20210728143218-7b4eea64cf58 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20220927061507-ef77025ab5aa // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.3 // indirect
+	github.com/stretchr/testify v1.8.1 // indirect
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/tidwall/pretty v1.2.1 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect

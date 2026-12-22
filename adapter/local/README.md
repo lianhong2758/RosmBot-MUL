@@ -7,7 +7,7 @@
 项目的 `main.go` 已注册本地适配器。直接运行现有程序，或在项目根目录执行：
 
 ```powershell
-go run -ldflags=-checklinkname=0 . -nolf
+go run . -nolf
 ```
 
 日志会输出实际访问地址。已有 OneBot 适配器仍然启用；如仅测试本地消息，可以在 `main.go` 中注释 OneBot 的空导入。
@@ -87,7 +87,7 @@ defer bot.Close()
 在项目根目录运行：
 
 ```powershell
-go build -ldflags=-checklinkname=0 ./...
+go build ./...
 go vet ./...
 ./scripts/test-plugin-tools.ps1 -Race
 ```

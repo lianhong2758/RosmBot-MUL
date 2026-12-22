@@ -11,7 +11,7 @@ build:
 	@go mod tidy
 	@go install github.com/tc-hib/go-winres@latest
 	@cd ${KANBANPATH} &&  go-winres make
-	@go build -ldflags=-checklinkname=0
+	@go build
 	@cd ${KANBANPATH} && del *.syso
 	@echo "Done!"
 	

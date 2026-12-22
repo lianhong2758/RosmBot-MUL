@@ -50,7 +50,6 @@ type Matcher struct {
 	mul        []string    //可用平台
 	block      bool        //阻断
 	temp       bool        //是否是临时Matcher
-	nextchan   chan *Ctx   //用于上下文
 	PluginNode *PluginData //溯源
 }
 

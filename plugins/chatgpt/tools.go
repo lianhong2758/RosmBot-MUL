@@ -105,7 +105,7 @@ func buildToolCatalog(ctx context.Context, caller *rosm.Ctx, cfg chatConfig) too
 				if err := ctx.Err(); err != nil {
 					return toolResult{}, err
 				}
-				values, err := rosm.CallFunc(tool.Name, args)
+				values, err := rosm.CallFunc(tool.Name, args...)
 				if err != nil {
 					return toolResult{}, err
 				}

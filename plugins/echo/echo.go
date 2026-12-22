@@ -26,7 +26,7 @@ func init() {
 		}
 	})
 	en.OnRex(`^用markdown渲染([\s\S]+)$`).Handle(func(ctx *rosm.Ctx) {
-		r, err := rosm.CallFunc("echo.font.md", ctx.Being.ResultWord[1])
+		r, err := rosm.CallFunc("echo.draw.md", ctx.Being.ResultWord[1])
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return

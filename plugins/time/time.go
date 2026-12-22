@@ -42,6 +42,7 @@ func init() {
 	})
 	en.OnRex(`^/记录在(.*)的指令`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
 		next, stop := ctx.GetNext(rosm.AllMessage, true, rosm.OnlyTheUser(ctx.Being.User.ID))
+		defer stop()
 		ctx.Send(message.Text("发送想要记录的指令:"))
 		var order string
 		select {
@@ -51,8 +52,6 @@ func init() {
 		case ctx2 := <-next:
 			order = ctx2.Being.RawWord
 		}
-		//结束记录
-		stop()
 		// 允许往正在执行的 cron 中添加任务
 		id, err := c.AddFunc(ctx.Being.ResultWord[1], func() {
 			ctx.Being.RawWord = order
