@@ -43,11 +43,8 @@ func init() {
 		Config:     &config,
 	})
 
-	//预设存储文件夹
-	if tool.IsNotExist(en.DataFolder + "preset") {
-		_ = os.MkdirAll(en.DataFolder+"preset", 0755)
-	}
-
+	en.OnStart(func() error { return os.MkdirAll(en.DataFolder+"preset", 0755) })
+	en.OnClose(CloseMCP)
 	getPrese := func(presetName string) (prese string, err error) {
 		if presetName == "" {
 			return "", nil

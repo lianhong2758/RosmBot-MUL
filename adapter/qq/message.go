@@ -1,4 +1,4 @@
-package qqmsg
+package qq
 
 import (
 	"github.com/lianhong2758/RosmBot-MUL/message"

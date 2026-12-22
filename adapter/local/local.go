@@ -31,25 +31,31 @@ func DefaultConfig() Config {
 	return Config{Enabled: true, Address: "127.0.0.1:8080", BotID: "local-bot", Master: []string{"10000"}}
 }
 
+type Service struct {
+	*Bot
+	config Config
+	server *http.Server
+	closed bool
+	cancel context.CancelFunc
+}
+
 type Bot struct {
-	config    Config
+	rosm.Binding
 	card      rosm.BotCard
 	lifecycle sync.Mutex
-	server    *http.Server
 	url       string
-	closed    bool
 	done      chan struct{}
 	lifetime  context.Context
-	cancel    context.CancelFunc
 	hub       eventHub
 	media     mediaStore
 	active    chan struct{}
 }
 
-var _ rosm.Boter = (*Bot)(nil)
+var _ rosm.Adapter = (*Service)(nil)
+var _ rosm.Bot = (*Bot)(nil)
 
 // NewConfig 读取或创建 config 下的配置文件，不在包初始化时启动服务。
-func NewConfig(filename string) (*Bot, error) {
+func NewConfig(filename string) (*Service, error) {
 	cfg := DefaultConfig()
 	if err := rosm.LoadBotConfig(filename, &cfg); err != nil {
 		return nil, err
@@ -57,7 +63,7 @@ func NewConfig(filename string) (*Bot, error) {
 	return New(cfg)
 }
 
-func New(cfg Config) (*Bot, error) {
+func New(cfg Config) (*Service, error) {
 	host, _, err := net.SplitHostPort(cfg.Address)
 	if err != nil {
 		return nil, fmt.Errorf("local address: %w", err)
@@ -76,7 +82,7 @@ func New(cfg Config) (*Bot, error) {
 	}
 	cfg.Master = slices.Clone(cfg.Master)
 	lifetime, cancel := context.WithCancel(context.Background())
-	return &Bot{lifetime: lifetime, cancel: cancel, config: cfg, card: rosm.BotCard{MUL: rosm.MUL{BotType: BotType, BotID: cfg.BotID}, Master: slices.Clone(cfg.Master)}, done: make(chan struct{}), active: make(chan struct{}, 32)}, nil
+	return &Service{config: cfg, cancel: cancel, Bot: &Bot{lifetime: lifetime, card: rosm.BotCard{MUL: rosm.MUL{BotType: BotType, BotID: cfg.BotID}, Master: slices.Clone(cfg.Master)}, done: make(chan struct{}), active: make(chan struct{}, 32)}}, nil
 }
 
 func (bot *Bot) Card() *rosm.BotCard { return &bot.card }
@@ -87,8 +93,8 @@ func (bot *Bot) URL() string {
 	return bot.url
 }
 
-// Start 须在 rosm.Listen 已运行后调用。注册握手确保插件数据库已建表。
-func (bot *Bot) Start() error {
+// Start 绑定本地地址并注册账号。
+func (bot *Service) Start() error {
 	bot.lifecycle.Lock()
 	defer bot.lifecycle.Unlock()
 	if bot.closed {
@@ -106,7 +112,7 @@ func (bot *Bot) Start() error {
 	}
 	bot.url = "http://" + listener.Addr().String()
 	bot.server = &http.Server{Handler: bot.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
-	adapter.AddNewBot(bot)
+	adapter.RegisterBot(bot.Bot)
 	go func() {
 		if err := bot.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Errorf("[local] HTTP server: %v", err)
@@ -116,13 +122,13 @@ func (bot *Bot) Start() error {
 	return nil
 }
 
-func (bot *Bot) Run() {
+func (bot *Service) Run() {
 	if err := bot.Start(); err != nil {
 		log.Errorf("[local] 启动失败: %v", err)
 	}
 }
 
-func (bot *Bot) Close() error {
+func (bot *Service) Close() error {
 	bot.lifecycle.Lock()
 	defer bot.lifecycle.Unlock()
 	if bot.closed {
@@ -134,7 +140,7 @@ func (bot *Bot) Close() error {
 	if bot.server == nil {
 		return nil
 	}
-	adapter.Delete(bot)
+	adapter.Delete(bot.Bot)
 	return bot.server.Close()
 }
 

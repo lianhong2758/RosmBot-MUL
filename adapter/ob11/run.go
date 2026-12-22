@@ -6,11 +6,13 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	log "github.com/sirupsen/logrus"
 )
 
-// Service 管理 WS 或 WSS 生命周期。每个已握手账号独立实现 rosm.Boter。
+// Service 管理 WS 或 WSS 生命周期。每个已握手账号独立实现 rosm.Bot。
 type Service struct {
+	rosm.Binding
 	cfg     Config
 	driver  Driver
 	ctx     context.Context

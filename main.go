@@ -16,12 +16,13 @@ import (
 	//Bot注册
 
 	"github.com/lianhong2758/RosmBot-MUL/adapter/local"
+	"github.com/lianhong2758/RosmBot-MUL/adapter/qq"
 	//"github.com/lianhong2758/RosmBot-MUL/adapter/ob11"
 	//"github.com/lianhong2758/RosmBot-MUL/adapter/qq"
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 	//插件注册
-	"github.com/lianhong2758/RosmBot-MUL/plugins/chatgpt"
+	_ "github.com/lianhong2758/RosmBot-MUL/plugins/chatgpt"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/echo"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/lc"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/onplugin"
@@ -34,27 +35,27 @@ func main() {
 	kanban.Init()
 	shutdown, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	defer chatgpt.CloseMCP()
-	rosm.RosmInit()
-	// 接收适配器注册并初始化插件数据库，必须先于各适配器启动。
-	go rosm.Listen()
-
-	// r1, err := ob11.NewConfig("ob11.json")
+	app := rosm.Default
+	app.ConfigPath = "config/rosm.json"
+	// 可按需启用其他适配器。
+	// ob, err := ob11.NewConfig("ob11.json")
 	// if err != nil { logrus.Fatal(err) }
-	// if err := r1.Start(); err != nil { logrus.Fatal(err) }
-	// defer r1.Close()
-
-	// q, err := qq.LoadConfig("qq.json")
-	// if err != nil { logrus.Fatal(err) }
-	// if err := q.Start(); err != nil { logrus.Fatal(err) }
-	// defer q.Close()
-
-	r2, err := local.NewConfig("local.json")
+	// if err := app.Use(ob); err != nil { logrus.Fatal(err) }
+	q, err := qq.LoadConfig("qq.json")
 	if err != nil {
-		logrus.Error(err)
-	} else {
-		go rosm.Boter(r2).Run()
+		logrus.Fatal(err)
 	}
-
-	<-shutdown.Done()
+	if err := app.Use(q); err != nil {
+		logrus.Fatal(err)
+	}
+	localBot, err := local.NewConfig("local.json")
+	if err != nil {
+		logrus.Fatal(err)
+	}
+	if err := app.Use(localBot); err != nil {
+		logrus.Fatal(err)
+	}
+	if err := app.Run(shutdown); err != nil {
+		logrus.Fatal(err)
+	}
 }

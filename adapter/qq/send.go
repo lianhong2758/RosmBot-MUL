@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/lianhong2758/RosmBot-MUL/adapter/qq/qqmsg"
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
@@ -16,7 +15,7 @@ type replySeq struct {
 	until time.Time
 }
 
-func (c *Config) next(id string) int {
+func (c *Bot) next(id string) int {
 	if id == "" {
 		return 1
 	}
@@ -68,15 +67,15 @@ func route(ctx *rosm.Ctx) (string, string) {
 
 func failure(reason string) rosm.H { return rosm.H{"code": "1", "state": reason} }
 
-func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
+func (c *Bot) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
 	path, file := route(ctx)
 	if path == "" {
 		return failure("qq: invalid target")
 	}
 	if file == "" {
-		return c.send(ctx, path, qqmsg.GuildMsgContent(ctx, msg...))
+		return c.send(ctx, path, GuildMsgContent(ctx, msg...))
 	}
-	m := qqmsg.GroupMsgContent(ctx, msg...)
+	m := GroupMsgContent(ctx, msg...)
 	if m.Image != "" {
 		r, err := UpFile(ctx, m.Image, 1)
 		if err != nil {
@@ -84,7 +83,7 @@ func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
 		}
 		m.Image = ""
 		m.Types = 7
-		m.Media = &qqmsg.Media{FileInfo: r.FileINFO}
+		m.Media = &Media{FileInfo: r.FileINFO}
 	} else if m.MarkDown != nil {
 		m.Types = 2
 	} else {
@@ -92,12 +91,12 @@ func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
 	}
 	m.MsgSeq = c.next(m.MsgID)
 	return c.send(ctx, path, struct {
-		*qqmsg.Content
+		*Content
 		Type int `json:"msg_type"`
 	}{m, m.Types})
 }
 
-func (c *Config) BotSendCustom(ctx *rosm.Ctx, v any) rosm.H {
+func (c *Bot) BotSendCustom(ctx *rosm.Ctx, v any) rosm.H {
 	path, _ := route(ctx)
 	if path == "" {
 		return failure("qq: invalid target")
@@ -111,7 +110,7 @@ func (c *Config) BotSendCustom(ctx *rosm.Ctx, v any) rosm.H {
 	return c.send(ctx, path, v)
 }
 
-func (c *Config) send(ctx *rosm.Ctx, path string, v any) rosm.H {
+func (c *Bot) send(ctx *rosm.Ctx, path string, v any) rosm.H {
 	var r struct {
 		ID string `json:"id"`
 	}
@@ -124,7 +123,7 @@ func (c *Config) send(ctx *rosm.Ctx, path string, v any) rosm.H {
 	return rosm.H{"code": "0", "id": r.ID}
 }
 
-func (c *Config) GetPortraitURI(ctx *rosm.Ctx) string {
+func (c *Bot) GetPortraitURI(ctx *rosm.Ctx) string {
 	if r, ok := rosm.RawEvent[*RawGuildMessage](ctx); ok && r != nil && r.Author != nil {
 		return r.Author.Avatar
 	}

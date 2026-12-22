@@ -19,7 +19,7 @@ type sessionState struct {
 // GetGeneralWSSGateway 获取通用 WSS 接入点
 //
 // https://bot.q.qq.com/wiki/develop/api/openapi/wss/url_get.html
-func (c *Config) GetGeneralWSSGateway() (string, error) {
+func (c *Bot) GetGeneralWSSGateway() (string, error) {
 	resp := struct {
 		CodeMessageBase
 		U string `json:"url"`
@@ -29,7 +29,7 @@ func (c *Config) GetGeneralWSSGateway() (string, error) {
 }
 
 // GetShardWSSGateway 获取带分片 WSS 接入点
-func (c *Config) GetShardWSSGateway() (*ShardWSSGateway, error) {
+func (c *Bot) GetShardWSSGateway() (*ShardWSSGateway, error) {
 	resp := struct {
 		CodeMessageBase
 		ShardWSSGateway
@@ -41,7 +41,7 @@ func (c *Config) GetShardWSSGateway() (*ShardWSSGateway, error) {
 	return &resp.ShardWSSGateway, err
 }
 
-func (c *Config) connect(ctx context.Context, s *sessionState) error {
+func (c *Service) connect(ctx context.Context, s *sessionState) error {
 	var gw ShardWSSGateway
 	path := urlGetway
 	if c.ShardIndex != 0 {
@@ -191,7 +191,7 @@ func (c *Config) connect(ctx context.Context, s *sessionState) error {
 var errGatewayDisabled = errors.New("qq: 网关拒绝连接（4914/4915），请检查机器人状态和运行环境")
 
 // 恢复时服务器先补发消息，再发送 RESUMED，期间使用上一连接的 READY。
-func (c *Config) sessionEvent(s *sessionState, p *WebsocketPayload) *rosm.Ctx {
+func (c *Bot) sessionEvent(s *sessionState, p *WebsocketPayload) *rosm.Ctx {
 	if s.ready.User == nil {
 		return nil
 	}

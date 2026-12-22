@@ -97,8 +97,14 @@ func init() {
 		}
 		ctx.Send(message.Text("指令删除成功!"))
 	})
-	initDB(en.DataFolder + "time.db")
-	go cronRun(TimeDB)
+	en.OnStart(func() error {
+		if err := initDB(en.DataFolder + "time.db"); err != nil {
+			return err
+		}
+		cronRun(TimeDB)
+		return nil
+	})
+	en.OnClose(func() error { <-c.Stop().Done(); return TimeDB.sql.Close() })
 }
 
 func job(m mode, platformType string) func() {

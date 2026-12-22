@@ -5,7 +5,7 @@
 package rosm
 
 import (
-	"os"
+	"fmt"
 	"sync"
 	"time"
 
@@ -14,16 +14,23 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-var PluginDB = &model{sql: &sql.Sqlite{}}
+var PluginDB = Default.db
 
-func init() {
-	PluginDB.sql.DBPath = boten.DataFolder + "regulate.db"
-	err := PluginDB.sql.Open(time.Hour * 24)
-	if err != nil {
-		log.Error("[regulate]初始化数据库失败!")
-		os.Exit(1)
+func (db *model) open(path string, r *Registry) error {
+	db.sql.DBPath = path
+	if err := db.sql.Open(time.Hour * 24); err != nil {
+		return err
 	}
+	for _, p := range r.ordered {
+		if err := db.sql.Create(p.Name, &mode{}); err != nil {
+			db.sql.Close()
+			return fmt.Errorf("rosm: create %s: %w", p.Name, err)
+		}
+	}
+	return nil
 }
+
+func newModel() *model { return &model{sql: &sql.Sqlite{}} }
 
 type model struct {
 	sql *sql.Sqlite
@@ -37,12 +44,6 @@ type mode struct {
 	Int    int    `db:"Int"`    //int类型数据
 }
 
-// 初始化插件表
-func plugindbinit() {
-	for _, plugin := range GetPlugins() {
-		_ = PluginDB.sql.Create(plugin.Name, &mode{})
-	}
-}
 func (db *model) InsertOff(pluginname, roomid string, off bool) (err error) {
 	oldm, _ := db.Find(pluginname, roomid)
 	m := mode{
@@ -88,6 +89,7 @@ func (db *model) InsertString(pluginname, roomid string, s string) (err error) {
 	}
 	return db.sql.Insert(pluginname, &m)
 }
+
 func (db *model) FindInt(pluginname, roomid string) (i int, err error) {
 	m, err := db.Find(pluginname, roomid)
 	return m.Int, err
@@ -107,7 +109,7 @@ func (db *model) InsertInt(pluginname, roomid string, i int) (err error) {
 // 查询是否开启插件
 func MatcherIsOn(m *Matcher) func(ctx *Ctx) bool {
 	return func(ctx *Ctx) bool {
-		off, err := PluginDB.FindOff(m.PluginNode.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
+		off, err := ctx.engineOf().db.FindOff(m.PluginNode.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
 		log.Debugln("[db]PluginIsOn 插件:", m.PluginNode.Name, "Off: ", off, "err: ", err)
 		return (!off && err == nil) || (!m.PluginNode.DefaultOff && err == sql.ErrNullResult)
 	}
@@ -116,7 +118,7 @@ func MatcherIsOn(m *Matcher) func(ctx *Ctx) bool {
 // 查询是否开启插件,传入Plugin
 func PluginIsOn(PluginNode *PluginData) func(ctx *Ctx) bool {
 	return func(ctx *Ctx) bool {
-		off, err := PluginDB.FindOff(PluginNode.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
+		off, err := ctx.engineOf().db.FindOff(PluginNode.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
 		log.Debugln("[db]PluginIsOn 插件:", PluginNode.Name, "Off: ", off, "err: ", err)
 		return (!off && err == nil) || (!PluginNode.DefaultOff && err == sql.ErrNullResult)
 	}

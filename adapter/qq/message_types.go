@@ -1,11 +1,9 @@
-package qqmsg
-
-type H = map[string]any
+package qq
 
 // 键值对data结构
 type KV = struct {
-	Key   string `json:"key"`
-	Value []string    `json:"values"`
+	Key   string   `json:"key"`
+	Value []string `json:"values"`
 }
 
 // 消息模板,content, embed, ark, image/file_image, markdown 至少需要有一个字段，否则无法下发消息

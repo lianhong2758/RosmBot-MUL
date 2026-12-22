@@ -10,7 +10,7 @@ import (
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
-func (c *Config) event(p *WebsocketPayload, self string) *rosm.Ctx {
+func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 	e := rosm.Event{PlatformType: p.T}
 	switch p.T {
 	case "C2C_MESSAGE_CREATE":

@@ -2,6 +2,7 @@ package qq
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
@@ -13,8 +14,6 @@ type Token struct {
 }
 
 type Config struct {
-	runtime
-	loadErr error
 	*rosm.BotCard
 	BotToken   Token    `json:"token"`
 	Intents    uint32   `json:"-"`           // Intents 欲接收的事件
@@ -43,11 +42,11 @@ type User struct {
 	UnionUserAccount string `json:"union_user_account"`
 }
 
-func (c *Config) Card() *rosm.BotCard {
+func (c *Bot) Card() *rosm.BotCard {
 	return c.BotCard
 }
 
-func LoadConfig(path string) (*Config, error) {
+func LoadConfig(path string) (*Service, error) {
 	c := &Config{BotCard: &rosm.BotCard{MUL: rosm.MUL{BotType: "QQ官方bot"}}, IntentsNum: []uint32{0, 1, 12, 30, 25}}
 	if err := rosm.LoadBotConfig(path, c); err != nil {
 		return nil, err
@@ -55,14 +54,32 @@ func LoadConfig(path string) (*Config, error) {
 	if c.BotToken.AppId == "" || c.BotToken.AppSecret == "" {
 		return nil, errors.New("qq: 请配置 token.AppId 和 token.AppSecret，固定 Token 已停用")
 	}
-	return c, nil
+	return New(*c)
 }
 
 // NewConfig 保留原有入口，加载错误由 Start 返回。
-func NewConfig(path string) *Config {
+func NewConfig(path string) *Service {
 	c, err := LoadConfig(path)
 	if err != nil {
-		return &Config{loadErr: err}
+		return &Service{Bot: &Bot{}, loadErr: err}
 	}
 	return c
+}
+
+func New(cfg Config) (*Service, error) {
+	if cfg.BotCard == nil || cfg.BotToken.AppId == "" || cfg.BotToken.AppSecret == "" {
+		return nil, errors.New("qq: missing BotCard, AppId or AppSecret")
+	}
+	card := *cfg.BotCard
+	card.Master = slices.Clone(card.Master)
+	card.BotID = cfg.BotToken.AppId
+	cfg.BotCard = &card
+	cfg.IntentsNum = slices.Clone(cfg.IntentsNum)
+	for _, v := range cfg.IntentsNum {
+		if v >= 32 {
+			return nil, errors.New("qq: invalid intent")
+		}
+		cfg.Intents |= 1 << v
+	}
+	return &Service{Bot: &Bot{Config: cfg}}, nil
 }

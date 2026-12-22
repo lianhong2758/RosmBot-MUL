@@ -14,9 +14,11 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-var _ rosm.Boter = (*Bot)(nil)
+var _ rosm.Adapter = (*Service)(nil)
+var _ rosm.Bot = (*Bot)(nil)
 
 type Bot struct {
+	rosm.Binding
 	card   rosm.BotCard
 	selfID int64
 	conn   *Conn
@@ -29,9 +31,6 @@ func (b *Bot) Connected() bool { return b.conn.ctx.Err() == nil }
 func (b *Bot) Close() error { return b.conn.Close() }
 
 func (b *Bot) LastActive() time.Time { return time.Unix(0, b.conn.lastActive.Load()) }
-
-// Run 在已注册连接上等待关闭。连接读循环由 Service 唯一启动。
-func (b *Bot) Run() { <-b.conn.Done() }
 
 // 首帧既可能是生命周期事件，也可能是需要分发的第一条消息。
 func (s *Service) serve(ws *websocket.Conn, release func()) (bool, error) {
@@ -63,7 +62,7 @@ func (s *Service) serve(ws *websocket.Conn, release func()) (bool, error) {
 		release = nil
 	}
 	c.lastActive.Store(time.Now().UnixNano())
-	bot := &Bot{
+	bot := &Bot{Binding: s.Binding,
 		conn: c, selfID: id,
 		card: rosm.BotCard{
 			MUL:    rosm.MUL{BotType: BotType, BotID: strconv.FormatInt(id, 10)},
@@ -95,10 +94,6 @@ func (s *Service) serve(ws *websocket.Conn, release func()) (bool, error) {
 		}
 		s.mu.Unlock()
 	}()
-	select {
-	case rosm.MULChan <- bot.card.MUL:
-	default:
-	}
 	log.Infof("[ob11/%s] 账号 %d 已连接", s.cfg.Types, id)
 	return true, c.readLoop(bot, first)
 }

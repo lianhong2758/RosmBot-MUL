@@ -8,7 +8,9 @@ import (
 )
 
 // Dispatch 仅用于适配器收到的新消息。内部重放仍使用 RunWord。
-func (ctx *Ctx) Dispatch() {
+func (ctx *Ctx) Dispatch() { ctx.engineOf().Dispatch(ctx) }
+
+func (ctx *Ctx) logReceived() {
 	if config.LogReceive && log.IsLevelEnabled(log.InfoLevel) {
 		msg := ctx.Message
 		if len(msg) == 0 && config.LogMessageContent {
@@ -16,7 +18,6 @@ func (ctx *Ctx) Dispatch() {
 		}
 		log.Infof("[%s] ← %s %s", ctx.Bot.Card().BotType, ctx.logPeer(true), logBody(msg))
 	}
-	ctx.RunWord()
 }
 
 func logBody(msg message.Message) string {

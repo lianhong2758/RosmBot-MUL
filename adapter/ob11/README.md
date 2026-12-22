@@ -4,13 +4,12 @@
 
 ## 启动
 
-在 main.go 导入 adapter/ob11，保留现有的 rosm.RosmInit() 与 go rosm.Listen()，然后启用以下代码。仓库默认只启动 Local。
+在 main.go 导入 adapter/ob11，在 app.Run(shutdown) 前注册服务。仓库默认只启动 Local。
 
 ```go
 service, err := ob11.NewConfig("ob11.json")
 if err != nil { logrus.Fatal(err) }
-if err := service.Start(); err != nil { logrus.Fatal(err) }
-defer service.Close()
+if err := app.Use(service); err != nil { logrus.Fatal(err) }
 ```
 
 旧的单返回值 NewConfig 和 rosm.Boter(config) 需要迁移。Start 启动后台连接或监听。也可单独使用阻塞的 Run，两者选一个。Close 可以重复调用。service.Connected() 检查是否有在线账号，service.Bot(id) 按账号获取当前实例。断线后要重新获取实例，旧上下文不会改用新连接。

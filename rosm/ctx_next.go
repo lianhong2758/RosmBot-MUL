@@ -37,7 +37,10 @@ func (ctx *Ctx) wait(prompt *string, timeout time.Duration, rules []Rule) (*Ctx,
 	select {
 	case <-wait.Done():
 		return nil, wait.Err()
-	case reply := <-next:
+	case reply, ok := <-next:
+		if !ok {
+			return nil, context.Canceled
+		}
 		return reply, nil
 	}
 }

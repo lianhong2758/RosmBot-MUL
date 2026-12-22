@@ -7,38 +7,38 @@ import (
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 )
 
-var AdapterList = map[string]map[string]rosm.Boter{}
+var bots = map[string]map[string]rosm.Bot{}
 var adapterMu sync.RWMutex
 
 // 添加bot到适配器列表
-func AddNewBot(bot rosm.Boter) { RegisterBot(bot); rosm.MULChan <- bot.Card().MUL }
+func AddNewBot(bot rosm.Bot) { RegisterBot(bot) }
 
 // RegisterBot 仅注册实例，允许驱动独立发送注册通知。
-func RegisterBot(bot rosm.Boter) {
+func RegisterBot(bot rosm.Bot) {
 	mul := bot.Card().MUL
 	adapterMu.Lock()
-	if _, ok := AdapterList[mul.BotType]; !ok {
-		AdapterList[mul.BotType] = map[string]rosm.Boter{}
+	if _, ok := bots[mul.BotType]; !ok {
+		bots[mul.BotType] = map[string]rosm.Bot{}
 	}
-	AdapterList[mul.BotType][mul.BotID] = bot
+	bots[mul.BotType][mul.BotID] = bot
 	adapterMu.Unlock()
 }
 
-func Delete(bot rosm.Boter) {
+func Delete(bot rosm.Bot) {
 	adapterMu.Lock()
 	defer adapterMu.Unlock()
 	mul := bot.Card().MUL
-	if AdapterList[mul.BotType][mul.BotID] == bot {
-		delete(AdapterList[mul.BotType], mul.BotID)
+	if bots[mul.BotType][mul.BotID] == bot {
+		delete(bots[mul.BotType], mul.BotID)
 	}
 }
 
 // 获取对应bot消息,如果未找到返回nil
-func GetBoter(botid string) rosm.Boter {
+func GetBoter(botid string) rosm.Bot {
 	adapterMu.RLock()
 	defer adapterMu.RUnlock()
 	//一级遍历所有平台
-	for _, v := range AdapterList {
+	for _, v := range bots {
 		if boter, ok := v[botid]; ok {
 			return boter
 		}
@@ -47,10 +47,10 @@ func GetBoter(botid string) rosm.Boter {
 }
 
 // 获取bot消息,如果未找到返回相应平台的随机boter,如果对应平台没有bot,则返回nil
-func FindBoter(bottype, botid string) rosm.Boter {
+func FindBoter(bottype, botid string) rosm.Bot {
 	adapterMu.RLock()
 	defer adapterMu.RUnlock()
-	botlist, ok := AdapterList[bottype]
+	botlist, ok := bots[bottype]
 	if !ok {
 		return nil
 	}
@@ -64,10 +64,10 @@ func FindBoter(bottype, botid string) rosm.Boter {
 }
 
 // 获取对应平台的随机boter,如果没有则返回nil
-func GetRandBot(bottype string) rosm.Boter {
+func GetRandBot(bottype string) rosm.Bot {
 	adapterMu.RLock()
 	defer adapterMu.RUnlock()
-	for _, v := range AdapterList[bottype] {
+	for _, v := range bots[bottype] {
 		return v
 	}
 	return nil

@@ -31,14 +31,19 @@ func TestMain(main *testing.M) {
 		data, _ := json.Marshal(map[string]any{"user": ctx.User, "group": ctx.GroupID, "guild": ctx.GuildID, "at": ctx.IsAtMe, "admin": ctx.Bot.OnlyOverAdministrator(ctx), "owner": ctx.Bot.OnlyOverHost(ctx), "reply": ctx.Bot.OnlyReply(ctx), "segments": ctx.Message})
 		ctx.Send(message.Text(string(data)))
 	})
-	rosm.RosmInit()
-	go rosm.Listen()
+	if err := rosm.Default.Init(); err != nil {
+		panic(err)
+	}
 	testConfig = DefaultConfig()
 	testConfig.Address = "127.0.0.1:0"
-	os.Exit(main.Run())
+	code := main.Run()
+	if err := rosm.Default.Close(); err != nil {
+		panic(err)
+	}
+	os.Exit(code)
 }
 
-func startBot(t *testing.T) *Bot {
+func startBot(t *testing.T) *Service {
 	t.Helper()
 	bot, err := New(testConfig)
 	if err != nil {
@@ -51,7 +56,7 @@ func startBot(t *testing.T) *Bot {
 	return bot
 }
 
-func openEvents(t *testing.T, bot *Bot, after string) <-chan packet {
+func openEvents(t *testing.T, bot *Service, after string) <-chan packet {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -107,7 +112,7 @@ func awaitEvent(t *testing.T, events <-chan packet, match func(packet) bool) pac
 	}
 }
 
-func postMessage(t *testing.T, bot *Bot, input Incoming) string {
+func postMessage(t *testing.T, bot *Service, input Incoming) string {
 	t.Helper()
 	data, _ := json.Marshal(input)
 	response, err := http.Post(bot.URL()+"/api/messages", "application/json", bytes.NewReader(data))
@@ -132,7 +137,7 @@ func incoming(text string) Incoming {
 
 func TestBrowserMessagePipeline(t *testing.T) {
 	bot := startBot(t)
-	if adapter.FindBoter(BotType, bot.card.BotID) != bot {
+	if adapter.FindBoter(BotType, bot.card.BotID) != bot.Bot {
 		t.Fatal("adapter not registered")
 	}
 	events := openEvents(t, bot, "")

@@ -83,7 +83,7 @@ func fetchToken(ctx context.Context, url, id, secret string) (*AccessTokenStr, e
 	return &AccessTokenStr{t.Access, t.TTL.String()}, nil
 }
 
-func (c *Config) authorization(ctx context.Context, invalid string) (string, error) {
+func (c *Bot) authorization(ctx context.Context, invalid string) (string, error) {
 	a := &c.api
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -105,9 +105,9 @@ func (c *Config) authorization(ctx context.Context, invalid string) (string, err
 	return a.access, nil
 }
 
-func (c *Config) Authorization() string { s, _ := c.authorization(context.Background(), ""); return s }
+func (c *Bot) Authorization() string { s, _ := c.authorization(context.Background(), ""); return s }
 
-func (c *Config) call(ctx context.Context, method, path string, body, out any) error {
+func (c *Bot) call(ctx context.Context, method, path string, body, out any) error {
 	var data []byte
 	var err error
 	if body != nil {
@@ -132,6 +132,6 @@ func (c *Config) call(ctx context.Context, method, path string, body, out any) e
 	return err
 }
 
-func (c *Config) GetOpenAPI(path string, body, out any) error {
+func (c *Bot) GetOpenAPI(path string, body, out any) error {
 	return c.call(context.Background(), "GET", path, body, out)
 }

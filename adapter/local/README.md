@@ -23,20 +23,16 @@ go run . -nolf
 
 适配器使用 ctx.Dispatch() 处理外部消息，内部重放使用 ctx.RunWord()。插件使用 ctx.Send() 或 ctx.SendCustom()，直接调用底层平台 API 会绕过统一日志。自定义请求只显示消息类型。插件自行输出的日志不受这些开关控制。
 
-在其他入口中注册时，所有插件应先被导入，`rosm.RosmInit()` 完成后再启动：
+在其他入口中注册 Local 时，先导入插件，再由引擎统一启动和关闭。shutdown 是调用方提供的 context.Context。
 
 ```go
-rosm.RosmInit()
-go rosm.Listen()
-
-bot, err := local.NewConfig("local.json")
+service, err := local.NewConfig("local.json")
 if err != nil { return err }
-if err := bot.Start(); err != nil { return err }
-defer bot.Close()
-// 保持主进程运行。
+if err := rosm.Default.Use(service); err != nil { return err }
+return rosm.Default.Run(shutdown)
 ```
 
-`local.Bot` 实现完整的 `rosm.Boter` 接口，也可以通过 `go bot.Run()` 启动。`Start()` 会返回端口占用等错误；须先启动 `rosm.Listen()`，适配器注册握手才会完成。
+local.Service 管理端口与资源，service.Bot 是注册到框架的账号。注册不再依赖监听协程。
 
 ## 配置
 

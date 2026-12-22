@@ -16,8 +16,8 @@ import (
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
-func testBot() *Config {
-	return &Config{BotCard: &rosm.BotCard{MUL: rosm.MUL{BotType: "qq-test"}}, BotToken: Token{AppId: "app", AppSecret: "secret"}}
+func testBot() *Bot {
+	return &Bot{Config: Config{BotCard: &rosm.BotCard{MUL: rosm.MUL{BotType: "qq-test"}}, BotToken: Token{AppId: "app", AppSecret: "secret"}}}
 }
 
 func TestGroupEvent(t *testing.T) {
@@ -140,7 +140,10 @@ func TestGatewayResume(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := testBot()
+	c, err := New(testBot().Config)
+	if err != nil {
+		t.Fatal(err)
+	}
 	c.api.base = srv.URL
 	if err := c.Start(); err != nil {
 		t.Fatal(err)

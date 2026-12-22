@@ -1,7 +1,6 @@
 package time
 
 import (
-	"os"
 	"sync"
 	"time"
 
@@ -27,20 +26,13 @@ type mode struct {
 }
 
 // 初始化
-func initDB(path string) {
+func initDB(path string) error {
 	TimeDB.sql.DBPath = path
-	err := TimeDB.sql.Open(time.Hour * 24)
-	if err != nil {
-		log.Error("[time]初始化数据库失败!")
-		os.Exit(1)
+	if err := TimeDB.sql.Open(time.Hour * 24); err != nil {
+		return err
 	}
-	err = TimeDB.sql.Create("time", &mode{})
-	if err != nil {
-		log.Error("[time]初始化表(time)失败: ", err)
-		os.Exit(1)
-	}
+	return TimeDB.sql.Create("time", &mode{})
 }
-
 func (db *model) Insert(m *mode) (err error) {
 	db.Lock()
 	defer db.Unlock()

@@ -68,9 +68,9 @@ func TestNextConcurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	nextEvents.RLock()
-	defer nextEvents.RUnlock()
-	if _, ok := nextEvents.byType[kind]; ok {
+	Default.next.RLock()
+	defer Default.next.RUnlock()
+	if _, ok := Default.next.byType[kind]; ok {
 		t.Fatal("leaked waiters")
 	}
 }

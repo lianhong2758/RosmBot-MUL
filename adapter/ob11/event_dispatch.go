@@ -33,11 +33,7 @@ func (b *Bot) dispatch(data []byte) {
 			return
 		}
 		ctx := rosm.NewCtx(b, event).WithContext(b.conn.ctx)
-		if e.PostType == "message" {
-			ctx.Dispatch()
-		} else {
-			ctx.RunEvent(e.PostType)
-		}
+		ctx.Dispatch()
 	}()
 }
 

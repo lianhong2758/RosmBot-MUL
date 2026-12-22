@@ -10,7 +10,7 @@ import (
 )
 
 func invoke(ctx *rosm.Ctx, method, path string, body, out any) error {
-	c, ok := ctx.Bot.(*Config)
+	c, ok := ctx.Bot.(*Bot)
 	if !ok || c == nil {
 		return errors.New("qq: invalid bot")
 	}
