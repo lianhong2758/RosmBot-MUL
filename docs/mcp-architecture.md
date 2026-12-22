@@ -82,7 +82,7 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 
 - `plugins/score/sign_in.go`：钱包增减和余额查询。
 - `plugins/score/draw.go`：按名称获取字体。
-- `plugins/test/help.go`、`echo.go`：帮助图片、Markdown 字体、文字图片和 GIF。
+- `plugins/onplugin/render.go`、`echo.go`：帮助图片、Markdown 字体、文字图片和 GIF。
 - `plugins/phi/phi.go`、`draw.go`、`path.go`：移除初始化阶段字体读取，改为绘图时获取。
 - `main.go`：显式空导入 `plugins/public`，即使消费者不再导入 public，也能完成注册。
 

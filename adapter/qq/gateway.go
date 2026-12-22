@@ -9,6 +9,7 @@ import (
 
 	"github.com/RomiChan/websocket"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
+	log "github.com/sirupsen/logrus"
 )
 
 type sessionState struct {
@@ -179,6 +180,9 @@ func (c *Service) connect(ctx context.Context, s *sessionState) error {
 					online = true
 					conn.SetReadDeadline(time.Time{})
 					c.register(s.ready)
+					user := s.ready.User
+					log.Infof("[qq] 已连接 事件=%s 账号=%q 昵称=%q AppID=%q 对端=%s 分片=%d/%d 心跳=%s",
+						p.T, user.ID, user.Username, c.BotToken.AppId, conn.RemoteAddr(), c.ShardIndex+1, gw.Shards, interval)
 				}
 				if event := c.sessionEvent(s, &p); event != nil {
 					go event.WithContext(ctx).Dispatch()

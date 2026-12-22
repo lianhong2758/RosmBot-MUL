@@ -9,7 +9,7 @@ func init() {
 	//插件注册
 	en := rosm.Register(&rosm.PluginData{ //插件英文索引
 		Name: "复读", //中文插件名
-		Help: "- 复读..." +
+		Help: "- 复读...\n" +
 			"- 用markdown渲染",
 		DataFolder: "echo",
 	})

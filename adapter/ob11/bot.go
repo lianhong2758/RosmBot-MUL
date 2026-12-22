@@ -94,6 +94,6 @@ func (s *Service) serve(ws *websocket.Conn, release func()) (bool, error) {
 		}
 		s.mu.Unlock()
 	}()
-	log.Infof("[ob11/%s] 账号 %d 已连接", s.cfg.Types, id)
+	log.Infof("[ob11/%s] 已连接 账号=%d 本地=%q 对端=%q", s.cfg.Types, id, ws.LocalAddr().String(), ws.RemoteAddr().String())
 	return true, c.readLoop(bot, first)
 }

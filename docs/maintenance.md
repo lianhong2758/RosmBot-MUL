@@ -12,7 +12,13 @@ go vet ./...
 go build -o RosmBot-MUL.exe .
 ```
 
-最后一条命令用于生成 Windows 可执行文件。在 Linux 上可使用 `go build -o RosmBot-MUL .`。仓库的 `run.bat` 会修改 Go 代理并执行 `go mod tidy`，仅构建时可直接使用上述命令。
+最后一条命令用于生成 Windows 可执行文件。启动横幅显示 `kanban.Version`，默认值为 `v0.1`。可用 `make build VERSION=v0.2`、`run.bat v0.2` 或以下命令覆盖版本号。
+
+```sh
+go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -o RosmBot-MUL.exe .
+```
+
+在 Linux 上可使用 `go build -o RosmBot-MUL .`。仓库的 `run.bat` 会修改 Go 代理并执行 `go mod tidy`，仅构建时可直接使用上述命令。
 
 | 参数 | 用法 |
 | --- | --- |

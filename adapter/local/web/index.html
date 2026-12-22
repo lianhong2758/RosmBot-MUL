@@ -42,11 +42,20 @@
         <div id="reply-bar" class="reply-bar" hidden><span id="reply-text"></span><button id="cancel-reply" type="button" aria-label="取消回复">×</button></div>
         <div id="attachment" class="attachment" hidden><img id="attachment-preview" alt="待发送图片"><span id="attachment-name"></span><button id="remove-image" type="button" aria-label="移除图片">×</button></div>
         <label class="sr-only" for="text">消息内容</label>
-        <textarea id="text" rows="3" maxlength="20000" placeholder="输入消息或插件指令…"></textarea>
+        <textarea id="text" rows="1" maxlength="20000" placeholder="输入消息或插件指令…"></textarea>
         <div class="composer-bottom"><div><label class="upload" for="image-file">＋ 添加图片</label><input id="image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden><span class="keyboard">Enter 发送 · Shift+Enter 换行</span></div><button id="send" class="primary" type="submit">发送消息 <span>↗</span></button></div>
         <p id="error" class="error" role="alert" hidden></p>
       </form>
     </main>
   </div>
+  <dialog id="viewer" aria-label="查看大图">
+    <div class="viewer-tools">
+      <button type="button" id="smaller" aria-label="缩小">−</button>
+      <button type="button" id="fit" title="适应窗口">适应窗口</button>
+      <button type="button" id="larger" aria-label="放大">＋</button>
+      <button type="button" id="close-viewer" aria-label="关闭" autofocus>×</button>
+    </div>
+    <div id="canvas"><img id="full-image" alt="消息大图"></div>
+  </dialog>
 </body>
 </html>

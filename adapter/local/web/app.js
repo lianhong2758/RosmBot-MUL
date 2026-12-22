@@ -24,6 +24,43 @@ function safeURL(value) {
   catch { return null; }
 }
 
+const viewer = $("viewer"), fullImage = $("full-image"), canvas = $("canvas");
+let zoom = 0;
+function resizeImage(step) {
+  zoom = Math.max(0, Math.min(5, step));
+  fullImage.classList.remove("zoomed");
+  fullImage.style.width = "";
+  if (zoom) {
+    const width = fullImage.clientWidth * Math.pow(1.5, zoom);
+    fullImage.classList.add("zoomed");
+    fullImage.style.width = width + "px";
+  }
+  $("smaller").disabled = zoom === 0;
+  $("larger").disabled = zoom === 5;
+}
+function enablePreview(img) {
+  img.tabIndex = 0;
+  img.setAttribute("role", "button");
+  img.title = "查看大图";
+  img.onclick = () => {
+    fullImage.src = img.src;
+    viewer.showModal();
+    resizeImage(0);
+    canvas.scrollTo(0, 0);
+  };
+  img.onkeydown = event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); img.click(); }
+  };
+}
+$("smaller").onclick = () => resizeImage(zoom - 1);
+$("larger").onclick = () => resizeImage(zoom + 1);
+$("fit").onclick = () => resizeImage(0);
+fullImage.onclick = () => resizeImage(zoom ? 0 : 1);
+$("close-viewer").onclick = () => viewer.close();
+canvas.onclick = event => { if (event.target === canvas) viewer.close(); };
+viewer.onclose = () => fullImage.removeAttribute("src");
+enablePreview($("attachment-preview"));
+
 function renderSegment(parent, segment) {
   const data = segment.data || {};
   if (segment.type === "text") { parent.append(element("span", "segment-text", data.text || "")); return; }
@@ -33,7 +70,7 @@ function renderSegment(parent, segment) {
     const url = safeURL(data.file || data.url);
     if (!url) { parent.append(element("span", "", "[无法显示的媒体]")); return; }
     const media = element(segment.type === "image" ? "img" : "video");
-    if (segment.type === "image") { media.alt = "消息图片"; media.loading = "lazy"; }
+    if (segment.type === "image") { media.alt = "消息图片"; media.loading = "lazy"; enablePreview(media); }
     else { media.controls = true; media.preload = "metadata"; }
     media.src = url;
     media.addEventListener("error", () => { media.replaceWith(element("span", "", "[媒体已过期或加载失败]")); }, {once: true});
