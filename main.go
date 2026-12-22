@@ -17,7 +17,6 @@ import (
 
 	"github.com/lianhong2758/RosmBot-MUL/adapter/local"
 	//"github.com/lianhong2758/RosmBot-MUL/adapter/ob11"
-
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 	//插件注册
@@ -27,9 +26,6 @@ import (
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/onplugin"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/test"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/time"
-
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/wife"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/yujn"
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 )
 
