@@ -1,5 +1,4 @@
-package walle
-
+package echo
 const (
 	// FontPath 通用字体路径
 	FontPath = "data/font/"

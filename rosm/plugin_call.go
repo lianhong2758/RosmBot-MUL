@@ -30,7 +30,8 @@ func RegisterFunc(name string, fn PluginFunc) error {
 
 // CallFunc 同步调用公开函数；执行前释放注册表锁，允许函数互相调用。
 // 此入口供可信 Go 代码使用，消息权限和执行期限由调用方负责。
-func CallFunc(name string, args []string) (result []any, err error) {
+
+func CallFunc(name string, args ...string) (result []any, err error) {
 	pluginFuncs.RLock()
 	fn, exists := pluginFuncs.items[name]
 	pluginFuncs.RUnlock()
@@ -43,5 +44,5 @@ func CallFunc(name string, args []string) (result []any, err error) {
 			err = fmt.Errorf("rosm: function %q panicked: %v", name, p)
 		}
 	}()
-	return fn(append([]string(nil), args...))
+	return fn(args)
 }

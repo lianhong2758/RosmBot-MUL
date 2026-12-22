@@ -22,20 +22,9 @@ import (
 
 	//插件注册
 	"github.com/lianhong2758/RosmBot-MUL/plugins/chatgpt"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/fhl"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/public"
-
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/dish"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/gscore"
+	_ "github.com/lianhong2758/RosmBot-MUL/plugins/echo"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/lc"
-
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/liuyao"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/onplugin"
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/phi"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/pixiv"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/score"
-
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/tarot"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/test"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/time"
 

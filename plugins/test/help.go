@@ -25,11 +25,11 @@ func init() {
 		}
 		msg.WriteString("*******************")
 		//ctx.Send(message.Text(msg.String()))
-		image, err := publicImage("public.draw.pic", msg.String(), "maoken")
+		r, err := rosm.CallFunc("echo.draw.md", msg.String())
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return
 		}
-		ctx.Send(message.ImageByte(image))
+		ctx.Send(message.Image("file://" + r[0].(string)))
 	})
 }
