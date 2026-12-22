@@ -1,0 +1,102 @@
+package qq
+
+import (
+	"cmp"
+	"encoding/json"
+	"regexp"
+	"strings"
+
+	"github.com/lianhong2758/RosmBot-MUL/message"
+	"github.com/lianhong2758/RosmBot-MUL/rosm"
+)
+
+func (c *Config) event(p *WebsocketPayload, self string) *rosm.Ctx {
+	e := rosm.Event{PlatformType: p.T}
+	switch p.T {
+	case "C2C_MESSAGE_CREATE":
+		r := new(RawPrivateMessage)
+		if json.Unmarshal(p.D, r) != nil {
+			return nil
+		}
+		e.Raw = r
+		e.User.ID = cmp.Or(r.Author.UserOpenid, r.Author.ID)
+		e.GroupID = e.User.ID
+		e.IsPrivate = true
+		e.IsAtMe = true
+		e.MessageID = r.ID
+		e.Message = message.Message{message.Text(strings.TrimSpace(r.Content))}
+	case "GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE":
+		r := new(RawGroupMessage)
+		if json.Unmarshal(p.D, r) != nil {
+			return nil
+		}
+		e.Raw = r
+		e.GroupID = cmp.Or(r.GroupOpenid, r.GroupID)
+		e.User.ID = cmp.Or(r.Author.MemberOpenid, r.Author.ID)
+		e.User.Name = e.User.ID[max(0, len(e.User.ID)-8):]
+		e.MessageID = r.ID
+		for _, m := range r.Mentions {
+			if m.IsYou {
+				self = cmp.Or(m.MemberOpenid, m.ID)
+			}
+		}
+		e.Message = segments(r.Content, r.Mentions, true)
+		if p.T == "GROUP_AT_MESSAGE_CREATE" {
+			e.IsAtMe = true
+		} else {
+			e.Message, e.IsAtMe = rosm.StripBotPrefix(e.Message, self, rosm.GetRosmConfig().BotName)
+		}
+	case "DIRECT_MESSAGE_CREATE", "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
+		r := new(RawGuildMessage)
+		if json.Unmarshal(p.D, r) != nil || r.Author == nil || r.Author.ID == self {
+			return nil
+		}
+		e.Raw = r
+		e.GroupID = r.ChannelID
+		e.GuildID = r.GuildID
+		e.User.ID = r.Author.ID
+		e.User.Name = r.Author.Username
+		e.MessageID = r.ID
+		e.ReplyID = r.MessageReference.MessageID
+		e.IsPrivate = p.T == "DIRECT_MESSAGE_CREATE"
+		e.Message, e.IsAtMe = guildMessage(r, self)
+	default:
+		return nil
+	}
+	if e.GroupID == "" || e.User.ID == "" || e.MessageID == "" {
+		return nil
+	}
+	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
+	return rosm.NewCtx(c, e)
+}
+
+func guildMessage(raw *RawGuildMessage, self string) (message.Message, bool) {
+	return rosm.StripBotPrefix(segments(raw.Content, raw.Mentions, false), self, rosm.GetRosmConfig().BotName)
+}
+
+// 只识别平台声明的目标，按正文顺序保留重复 At。
+var guildAt = regexp.MustCompile("<@!?([^<>[:space:]]+)>")
+
+func segments(content string, mentions []Mention, group bool) message.Message {
+	known := make(map[string]bool, len(mentions))
+	for _, target := range mentions {
+		known[cmp.Or(target.MemberOpenid, target.ID)] = true
+	}
+	var msg message.Message
+	start := 0
+	for _, pos := range guildAt.FindAllStringSubmatchIndex(content, -1) {
+		id := content[pos[2]:pos[3]]
+		if !known[id] && !(group && id == "all") {
+			continue
+		}
+		if pos[0] > start {
+			msg = append(msg, message.Text(content[start:pos[0]]))
+		}
+		msg = append(msg, message.AT(id))
+		start = pos[1]
+	}
+	if start < len(content) {
+		msg = append(msg, message.Text(content[start:]))
+	}
+	return msg
+}

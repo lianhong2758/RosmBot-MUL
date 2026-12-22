@@ -1,100 +1,132 @@
 package qq
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"net/http"
+	"net/url"
 	"time"
 
-	"github.com/FloatTech/ttl"
 	"github.com/lianhong2758/RosmBot-MUL/adapter/qq/qqmsg"
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
-	"github.com/lianhong2758/RosmBot-MUL/tool/web"
-	log "github.com/sirupsen/logrus"
 )
 
-var seqcache = ttl.NewCache[string, int](time.Minute * 5)
-
-func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
-	var IsGroup bool = ctx.PlatformType == "GROUP_AT_MESSAGE_CREATE" || ctx.PlatformType == "C2C_MESSAGE_CREATE"
-	var msgContent *qqmsg.Content
-	if IsGroup {
-		msgContent = qqmsg.GroupMsgContent(ctx, msg...)
-		//图片发送改为富文本
-		if msgContent.Image != "" {
-			if r, err := UpFile(ctx, msgContent.Image, 1); err == nil {
-				//	c.SendMedia(ctx, r.FileINFO)
-				msgContent.Types = 7
-				msgContent.Media = &qqmsg.Media{FileInfo: r.FileINFO}
-			} else {
-				msgContent.Text += "\n[图片上传失败] ERROR:" + err.Error()
-				msgContent.Types = 0
-			}
-			msgContent.Image = ""
-		}
-	} else {
-		msgContent = qqmsg.GuildMsgContent(ctx, msg...)
-	}
-	seq := seqcache.Get(msgContent.MsgID)
-	seq++
-	seqcache.Set(msgContent.MsgID, seq)
-	msgContent.MsgSeq = seq
-	data, _ := json.Marshal(msgContent)
-	url := ""
-	//判断私聊
-	switch ctx.PlatformType {
-	case "GROUP_AT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGroup, ctx.GroupID) //群聊
-	case "C2C_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendPrivate, ctx.User.ID) //私聊
-	case "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuild, ctx.GroupID) //频道
-	case "DIRECT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuildPrivate, ctx.GuildID) //频道私聊
-	}
-	data, err := web.Web(clientConst, host+url, http.MethodPost, makeHeard(c.access, c.BotToken.AppId), bytes.NewReader(data))
-	if err != nil {
-		log.Errorln("[send][", host+url, "]", err)
-	}
-	return sendResult(data, err)
+type replySeq struct {
+	n     int
+	until time.Time
 }
 
-func (c *Config) BotSendCustom(ctx *rosm.Ctx, count any) rosm.H {
-	url := ""
-	//判断私聊
+func (c *Config) next(id string) int {
+	if id == "" {
+		return 1
+	}
+	c.seqMu.Lock()
+	defer c.seqMu.Unlock()
+	now := time.Now()
+	if c.replies == nil {
+		c.replies = make(map[string]replySeq)
+	}
+	if now.After(c.sweep) {
+		for k, r := range c.replies {
+			if now.After(r.until) {
+				delete(c.replies, k)
+			}
+		}
+		c.sweep = now.Add(time.Minute)
+	}
+	r := c.replies[id]
+	if now.After(r.until) {
+		r.n = 0
+	}
+	r.n++
+	r.until = now.Add(5 * time.Minute)
+	c.replies[id] = r
+	return r.n
+}
+
+func route(ctx *rosm.Ctx) (string, string) {
+	var id, path, file string
 	switch ctx.PlatformType {
-	case "GROUP_AT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGroup, ctx.GroupID) //群聊
+	case "GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE":
+		id, path, file = ctx.GroupID, urlSendGroup, urlUPFileGroup
 	case "C2C_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendPrivate, ctx.User.ID) //私聊
+		id, path, file = ctx.User.ID, urlSendPrivate, urlUPFilePrivate
 	case "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuild, ctx.GroupID) //频道
+		id, path = ctx.GroupID, urlSendGuild
 	case "DIRECT_MESSAGE_CREATE":
-		url = fmt.Sprintf(urlSendGuildPrivate, ctx.GuildID) //频道私聊
+		id, path = ctx.GuildID, urlSendGuildPrivate
 	}
-	data, err := web.Web(clientConst, host+url, http.MethodPost, makeHeard(c.access, c.BotToken.AppId), bytes.NewReader(tool.StringToBytes(count.(string))))
-	if err != nil {
-		log.Errorln("[send][", host+url, "]", err)
+	if id == "" {
+		return "", ""
 	}
-	return sendResult(data, err)
+	id = url.PathEscape(id)
+	if file != "" {
+		file = fmt.Sprintf(file, id)
+	}
+	return fmt.Sprintf(path, id), file
+}
+
+func failure(reason string) rosm.H { return rosm.H{"code": "1", "state": reason} }
+
+func (c *Config) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
+	path, file := route(ctx)
+	if path == "" {
+		return failure("qq: invalid target")
+	}
+	if file == "" {
+		return c.send(ctx, path, qqmsg.GuildMsgContent(ctx, msg...))
+	}
+	m := qqmsg.GroupMsgContent(ctx, msg...)
+	if m.Image != "" {
+		r, err := UpFile(ctx, m.Image, 1)
+		if err != nil {
+			return failure(err.Error())
+		}
+		m.Image = ""
+		m.Types = 7
+		m.Media = &qqmsg.Media{FileInfo: r.FileINFO}
+	} else if m.MarkDown != nil {
+		m.Types = 2
+	} else {
+		m.Types = 0
+	}
+	m.MsgSeq = c.next(m.MsgID)
+	return c.send(ctx, path, struct {
+		*qqmsg.Content
+		Type int `json:"msg_type"`
+	}{m, m.Types})
+}
+
+func (c *Config) BotSendCustom(ctx *rosm.Ctx, v any) rosm.H {
+	path, _ := route(ctx)
+	if path == "" {
+		return failure("qq: invalid target")
+	}
+	switch b := v.(type) {
+	case string:
+		v = json.RawMessage(b)
+	case []byte:
+		v = json.RawMessage(b)
+	}
+	return c.send(ctx, path, v)
+}
+
+func (c *Config) send(ctx *rosm.Ctx, path string, v any) rosm.H {
+	var r struct {
+		ID string `json:"id"`
+	}
+	if err := c.call(ctx.Context(), "POST", path, v, &r); err != nil {
+		return failure(err.Error())
+	}
+	if r.ID == "" {
+		return failure("qq: missing message id")
+	}
+	return rosm.H{"code": "0", "id": r.ID}
 }
 
 func (c *Config) GetPortraitURI(ctx *rosm.Ctx) string {
-	if r, ok := rosm.RawEvent[*RawGuildMessage](ctx); ok {
+	if r, ok := rosm.RawEvent[*RawGuildMessage](ctx); ok && r != nil && r.Author != nil {
 		return r.Author.Avatar
 	}
 	return ""
-}
-
-func sendResult(data []byte, err error) rosm.H {
-	var result struct {
-		MsgID string `json:"id"`
-	}
-	if err != nil || json.Unmarshal(data, &result) != nil || result.MsgID == "" {
-		return rosm.H{"code": "1"}
-	}
-	return rosm.H{"id": result.MsgID, "code": "0"}
 }

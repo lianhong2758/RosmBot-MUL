@@ -17,6 +17,7 @@ import (
 
 	"github.com/lianhong2758/RosmBot-MUL/adapter/local"
 	//"github.com/lianhong2758/RosmBot-MUL/adapter/ob11"
+	//"github.com/lianhong2758/RosmBot-MUL/adapter/qq"
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 	//插件注册
@@ -38,8 +39,15 @@ func main() {
 	// 接收适配器注册并初始化插件数据库，必须先于各适配器启动。
 	go rosm.Listen()
 
-	// r1 := ob11.NewConfig("ob11.json")
-	// go rosm.Boter(r1).Run()
+	// r1, err := ob11.NewConfig("ob11.json")
+	// if err != nil { logrus.Fatal(err) }
+	// if err := r1.Start(); err != nil { logrus.Fatal(err) }
+	// defer r1.Close()
+
+	// q, err := qq.LoadConfig("qq.json")
+	// if err != nil { logrus.Fatal(err) }
+	// if err := q.Start(); err != nil { logrus.Fatal(err) }
+	// defer q.Close()
 
 	r2, err := local.NewConfig("local.json")
 	if err != nil {

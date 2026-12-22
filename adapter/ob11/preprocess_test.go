@@ -33,7 +33,7 @@ func TestMentionPreprocessing(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			e := Event{SelfID: 42, NativeMessage: json.RawMessage(tc.raw)}
-			text := new(Config).preprocessMessageEvent(&e)
+			text := preprocessMessageEvent(&e)
 			if text != tc.text || e.IsToMe != tc.atMe || !slices.Equal(e.AtList, tc.ids) || e.ReplyMessageID != tc.reply {
 				t.Fatalf("text=%q atMe=%t ids=%v reply=%q", text, e.IsToMe, e.AtList, e.ReplyMessageID)
 			}

@@ -8,55 +8,6 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// DeleteMessage 撤回消息
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#delete_msg-%E6%92%A4%E5%9B%9E%E6%B6%88%E6%81%AF
-//
-//nolint:interfacer
-func DeleteMessage(ctx *rosm.Ctx, messageID string) {
-	CallAction(ctx, "delete_msg", Params{
-		"message_id": messageID,
-	})
-}
-
-// GetMessage 获取消息
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_msg-%E8%8E%B7%E5%8F%96%E6%B6%88%E6%81%AF
-//
-//nolint:interfacer
-func GetMessage(ctx *rosm.Ctx, messageID string) MessageContent {
-	rsp := CallAction(ctx, "get_msg", Params{
-		"message_id": messageID,
-	}).Data
-	m := MessageContent{
-		Elements:    ParseMessage(tool.StringToBytes(rsp.Get("message").Raw)),
-		MessageId:   rsp.Get("message_id").String(),
-		MessageType: rsp.Get("message_type").String(),
-		Sender:      &User{},
-	}
-	err := json.Unmarshal(tool.StringToBytes(rsp.Get("sender").Raw), m.Sender)
-	if err != nil {
-		return MessageContent{}
-	}
-	return m
-}
-
-// GetForwardMessage 获取合并转发消息
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_forward_msg-%E8%8E%B7%E5%8F%96%E5%90%88%E5%B9%B6%E8%BD%AC%E5%8F%91%E6%B6%88%E6%81%AF
-func GetForwardMessage(ctx *rosm.Ctx, id string) gjson.Result {
-	rsp := CallAction(ctx, "get_forward_msg", Params{
-		"id": id,
-	}).Data
-	return rsp
-}
-
-// SendLike 发送好友赞
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#send_like-%E5%8F%91%E9%80%81%E5%A5%BD%E5%8F%8B%E8%B5%9E
-func SendLike(ctx *rosm.Ctx, userID int64, times int) {
-	CallAction(ctx, "send_like", Params{
-		"user_id": userID,
-		"times":   times,
-	})
-}
-
 // SetGroupKick 群组踢人
 // https://github.com/botuniverse/onebot-11/blob/master/api/public.md#set_group_kick-%E7%BE%A4%E7%BB%84%E8%B8%A2%E4%BA%BA
 func SetGroupKick(ctx *rosm.Ctx, groupID, userID int64, rejectAddRequest bool) {
@@ -197,48 +148,6 @@ func SetThisGroupSpecialTitle(ctx *rosm.Ctx, userID int64, specialTitle string) 
 	SetGroupSpecialTitle(ctx, tool.StringToInt64(ctx.GroupID), userID, specialTitle)
 }
 
-// SetFriendAddRequest 处理加好友请求
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#set_friend_add_request-%E5%A4%84%E7%90%86%E5%8A%A0%E5%A5%BD%E5%8F%8B%E8%AF%B7%E6%B1%82
-func SetFriendAddRequest(ctx *rosm.Ctx, flag string, approve bool, remark string) {
-	CallAction(ctx, "set_friend_add_request", Params{
-		"flag":    flag,
-		"approve": approve,
-		"remark":  remark,
-	})
-}
-
-// SetGroupAddRequest 处理加群请求／邀请
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#set_group_add_request-%E5%A4%84%E7%90%86%E5%8A%A0%E7%BE%A4%E8%AF%B7%E6%B1%82%E9%82%80%E8%AF%B7
-func SetGroupAddRequest(ctx *rosm.Ctx, flag string, subType string, approve bool, reason string) {
-	CallAction(ctx, "set_group_add_request", Params{
-		"flag":     flag,
-		"sub_type": subType,
-		"approve":  approve,
-		"reason":   reason,
-	})
-}
-
-// GetLoginInfo 获取登录号信息
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_login_info-%E8%8E%B7%E5%8F%96%E7%99%BB%E5%BD%95%E5%8F%B7%E4%BF%A1%E6%81%AF
-func GetLoginInfo(ctx *rosm.Ctx) gjson.Result {
-	return CallAction(ctx, "get_login_info", Params{}).Data
-}
-
-// GetStrangerInfo 获取陌生人信息
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_stranger_info-%E8%8E%B7%E5%8F%96%E9%99%8C%E7%94%9F%E4%BA%BA%E4%BF%A1%E6%81%AF
-func GetStrangerInfo(ctx *rosm.Ctx, userID int64, noCache bool) gjson.Result {
-	return CallAction(ctx, "get_stranger_info", Params{
-		"user_id":  userID,
-		"no_cache": noCache,
-	}).Data
-}
-
-// GetFriendList 获取好友列表
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_friend_list-%E8%8E%B7%E5%8F%96%E5%A5%BD%E5%8F%8B%E5%88%97%E8%A1%A8
-func GetFriendList(ctx *rosm.Ctx) gjson.Result {
-	return CallAction(ctx, "get_friend_list", Params{}).Data
-}
-
 // GetGroupInfo 获取群信息
 // https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_group_info-%E8%8E%B7%E5%8F%96%E7%BE%A4%E4%BF%A1%E6%81%AF
 func GetGroupInfo(ctx *rosm.Ctx, groupID int64, noCache bool) Group {
@@ -321,29 +230,6 @@ func GetThisGroupHonorInfo(ctx *rosm.Ctx, hType string) gjson.Result {
 	return GetGroupHonorInfo(ctx, tool.StringToInt64(ctx.GroupID), hType)
 }
 
-// GetRecord 获取语音
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_record-%E8%8E%B7%E5%8F%96%E8%AF%AD%E9%9F%B3
-func GetRecord(ctx *rosm.Ctx, file string, outFormat string) gjson.Result {
-	return CallAction(ctx, "get_record", Params{
-		"file":       file,
-		"out_format": outFormat,
-	}).Data
-}
-
-// GetImage 获取图片
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_image-%E8%8E%B7%E5%8F%96%E5%9B%BE%E7%89%87
-func GetImage(ctx *rosm.Ctx, file string) gjson.Result {
-	return CallAction(ctx, "get_image", Params{
-		"file": file,
-	}).Data
-}
-
-// GetVersionInfo 获取运行状态
-// https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_status-%E8%8E%B7%E5%8F%96%E8%BF%90%E8%A1%8C%E7%8A%B6%E6%80%81
-func GetVersionInfo(ctx *rosm.Ctx) gjson.Result {
-	return CallAction(ctx, "get_version_info", Params{}).Data
-}
-
 // Expand API
 
 // SetGroupPortrait 设置群头像
@@ -361,42 +247,10 @@ func SetThisGroupPortrait(ctx *rosm.Ctx, file string) {
 	SetGroupPortrait(ctx, tool.StringToInt64(ctx.GroupID), file)
 }
 
-// OCRImage 图片OCR
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E5%9B%BE%E7%89%87ocr
-func OCRImage(ctx *rosm.Ctx, file string) gjson.Result {
-	return CallAction(ctx, "ocr_image", Params{
-		"image": file,
-	}).Data
-}
-
 // GetGroupSystemMessage 获取群系统消息
 // https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E8%8E%B7%E5%8F%96%E7%BE%A4%E7%B3%BB%E7%BB%9F%E6%B6%88%E6%81%AF
 func GetGroupSystemMessage(ctx *rosm.Ctx) gjson.Result {
 	return CallAction(ctx, "get_group_system_msg", Params{}).Data
-}
-
-// MarkMessageAsRead 标记消息已读
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E6%A0%87%E8%AE%B0%E6%B6%88%E6%81%AF%E5%B7%B2%E8%AF%BB
-func MarkMessageAsRead(ctx *rosm.Ctx, messageID int64) APIResponse {
-	return CallAction(ctx, "mark_msg_as_read", Params{
-		"message_id": messageID,
-	})
-}
-
-// MarkThisMessageAsRead 标记本消息已读
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E6%A0%87%E8%AE%B0%E6%B6%88%E6%81%AF%E5%B7%B2%E8%AF%BB
-func MarkThisMessageAsRead(ctx *rosm.Ctx) APIResponse {
-	return CallAction(ctx, "mark_msg_as_read", Params{
-		"message_id": ctx.MessageID[0],
-	})
-}
-
-// GetOnlineClients 获取当前账号在线客户端列表
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E8%8E%B7%E5%8F%96%E5%BD%93%E5%89%8D%E8%B4%A6%E5%8F%B7%E5%9C%A8%E7%BA%BF%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%88%97%E8%A1%A8
-func GetOnlineClients(ctx *rosm.Ctx, noCache bool) gjson.Result {
-	return CallAction(ctx, "get_online_clients", Params{
-		"no_cache": noCache,
-	}).Data
 }
 
 // GetGroupAtAllRemain 获取群@全体成员剩余次数
@@ -470,61 +324,4 @@ func DeleteGroupEssenceMessage(ctx *rosm.Ctx, messageID int64) APIResponse {
 	return CallAction(ctx, "delete_essence_msg", Params{
 		"message_id": messageID,
 	})
-}
-
-// GetWordSlices 获取中文分词
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E8%8E%B7%E5%8F%96%E4%B8%AD%E6%96%87%E5%88%86%E8%AF%8D
-func GetWordSlices(ctx *rosm.Ctx, content string) gjson.Result {
-	return CallAction(ctx, ".get_word_slices", Params{
-		"content": content,
-	}).Data
-}
-
-// SendGuildChannelMessage 发送频道消息
-func SendGuildChannelMessage(ctx *rosm.Ctx, guildID, channelID string, message interface{}) string {
-	rsp := CallAction(ctx, "send_guild_channel_msg", Params{
-		"guild_id":   guildID,
-		"channel_id": channelID,
-		"message":    message,
-	}).Data.Get("message_id")
-	if rsp.Exists() {
-		return rsp.String()
-	}
-	return "0" // 无法获取返回值
-}
-
-// UploadGroupFile 上传群文件
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E4%B8%8A%E4%BC%A0%E7%BE%A4%E6%96%87%E4%BB%B6
-//
-//	msg: FILE_NOT_FOUND FILE_SYSTEM_UPLOAD_API_ERROR ...
-func UploadGroupFile(ctx *rosm.Ctx, groupID int64, file, name, folder string) APIResponse {
-	return CallAction(ctx, "upload_group_file", Params{
-		"group_id": groupID,
-		"file":     file,
-		"name":     name,
-		"folder":   folder,
-	})
-}
-
-// UploadThisGroupFile 上传本群文件
-// https://github.com/Mrs4s/go-cqhttp/blob/master/docs/cqhttp.md#%E4%B8%8A%E4%BC%A0%E7%BE%A4%E6%96%87%E4%BB%B6
-//
-//	msg: FILE_NOT_FOUND FILE_SYSTEM_UPLOAD_API_ERROR ...
-func UploadThisGroupFile(ctx *rosm.Ctx, file, name, folder string) APIResponse {
-	return UploadGroupFile(ctx, tool.StringToInt64(ctx.GroupID), file, name, folder)
-} // SetMyAvatar 设置我的头像
-// https://llonebot.github.io/zh-CN/develop/extends_api
-func SetMyAvatar(ctx *rosm.Ctx, file string) APIResponse {
-	return CallAction(ctx, "set_qq_avatar", Params{
-		"file": file,
-	})
-}
-
-// GetFile 下载收到的群文件或私聊文件
-//
-// https://llonebot.github.io/zh-CN/develop/extends_api
-func GetFile(ctx *rosm.Ctx, fileID string) gjson.Result {
-	return CallAction(ctx, "get_file", Params{
-		"file_id": fileID,
-	}).Data
 }

@@ -1,138 +1,71 @@
 package qq
 
 import (
-	"bytes"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
-	"github.com/lianhong2758/RosmBot-MUL/tool/web"
-	log "github.com/sirupsen/logrus"
 )
 
-func makeHeard(ACCESS_TOKEN, APPID string) func(*http.Request) {
-	return func(req *http.Request) {
-		req.Header.Add("Content-Type", "application/json")
-		req.Header.Add("Authorization", ACCESS_TOKEN)
-		req.Header.Add("X-Union-Appid", APPID)
+func invoke(ctx *rosm.Ctx, method, path string, body, out any) error {
+	c, ok := ctx.Bot.(*Config)
+	if !ok || c == nil {
+		return errors.New("qq: invalid bot")
 	}
+	return c.call(ctx.Context(), method, path, body, out)
 }
 
-// 通过链接获取data并写入结构体
-func (c *Config) GetOpenAPI(shortUrl string, body, result any) (err error) {
-	var data []byte
-	if body != nil && body != "" && body != 0 {
-		data, err = json.Marshal(body)
-		if err != nil {
-			return err
-		}
-	}
-	data, err = web.Web(clientConst, host+shortUrl, http.MethodGet, makeHeard(c.access, c.BotToken.AppId), bytes.NewReader(data))
-	log.Debugln("[GetOpenAPI]", host+shortUrl, err)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(data, result)
+func GetGuildUser(ctx *rosm.Ctx, uid string) (*GuildUser, error) {
+	var r GuildUser
+	err := invoke(ctx, "GET", fmt.Sprintf(urlGuildGetUser, url.PathEscape(ctx.GuildID), url.PathEscape(uid)), nil, &r)
+	return &r, err
 }
 
-// 获取频道用户信息
-func GetGuildUser(ctx *rosm.Ctx, uid string) (User *GuildUser, err error) {
-	url := host + fmt.Sprintf(urlGuildGetUser, ctx.GuildID, uid)
-	data, err := web.Web(clientConst, url, http.MethodGet, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), nil)
-	log.Debugln("[GetGuildUser][", url, "]", tool.BytesToString(data))
-	if err != nil {
+func UpFile(ctx *rosm.Ctx, src string, types int) (*UpFileResult, error) {
+	_, path := route(ctx)
+	if path == "" {
+		return nil, errors.New("qq: unsupported media target")
+	}
+	var r UpFileResult
+	if err := invoke(ctx, "POST", path, H{"file_type": types, "url": src, "srv_send_msg": false}, &r); err != nil {
 		return nil, err
 	}
-	User = new(GuildUser)
-	err = json.Unmarshal(data, &User)
-	return
+	if r.FileINFO == "" {
+		return nil, errors.New("qq: missing file_info")
+	}
+	return &r, nil
 }
 
-// 上传文件获取file_info,媒体类型：1 图片，2 视频，3 语音，4 文件（暂不开放）
-func UpFile(ctx *rosm.Ctx, url string, types int) (result *UpFileResult, err error) {
-	var upurl string
-	if ctx.PlatformType == "GROUP_AT_MESSAGE_CREATE" {
-		upurl = host + fmt.Sprintf(urlUPFileGroup, ctx.GroupID)
-	} else {
-		upurl = host + fmt.Sprintf(urlUPFilePrivate, ctx.User.ID)
+func NewDms(ctx *rosm.Ctx, userID, guildID string) (string, string, error) {
+	var r struct {
+		Guild   string `json:"guild_id"`
+		Channel string `json:"channel_id"`
 	}
-	data, _ := json.Marshal(H{"file_type": types, "url": url, "srv_send_msg": false, "file_data": nil})
-	data, err = web.Web(clientConst, upurl, http.MethodPost, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), bytes.NewReader(data))
-	log.Debugf("[UpFile] type=%d 响应字节数=%d", types, len(data))
-	if err != nil {
-		log.Errorf("[UpFile] 上传文件失败 type=%d", types)
-		return nil, err
-	}
-	result = new(UpFileResult)
-	err = json.Unmarshal(data, &result)
-
-	return
-}
-
-func NewDms(ctx *rosm.Ctx, userID, guildID string) (guild_id, channel_id string, err error) {
-	data, _ := json.Marshal(H{"recipient_id": userID, "source_guild_id": guildID})
-	data, err = web.Web(clientConst, host+urlDMS, http.MethodPost, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), bytes.NewReader(data))
-	log.Debugln("[NewDms][", urlDMS, "]", tool.BytesToString(data))
-	if err != nil {
-		log.Infoln("[NewDms]ERROR: ", err)
+	if err := invoke(ctx, "POST", urlDMS, H{"recipient_id": userID, "source_guild_id": guildID}, &r); err != nil {
 		return "", "", err
 	}
-	result := H{}
-	err = json.Unmarshal(data, &result)
-	log.Info("[NewDms]", result["guild_id"], result["channel_id"])
-	return result["guild_id"].(string), result["channel_id"].(string), err
-
+	if r.Guild == "" || r.Channel == "" {
+		return "", "", errors.New("qq: incomplete DM response")
+	}
+	return r.Guild, r.Channel, nil
 }
 
-// 子频道撤回消息 hide需要false | true
 func ChannelsDeleteMessage(ctx *rosm.Ctx, MessageID string, hide string) error {
-	urlDeleteMessage := fmt.Sprintf(urlDeleteMessage, ctx.GroupID, MessageID, hide)
-	data, err := web.Web(clientConst, host+urlDeleteMessage, http.MethodDelete, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), nil)
-	log.Debugln("[DeleteMessage][", host+urlDeleteMessage, "]", tool.BytesToString(data))
-	if err != nil {
-		log.Infoln("[DeleteMessage]ERROR: ", err)
-		return err
-	}
-	return nil
+	return invoke(ctx, "DELETE", fmt.Sprintf(urlDeleteMessage, url.PathEscape(ctx.GroupID), url.PathEscape(MessageID), url.PathEscape(hide)), nil, nil)
 }
 
-// 频道私信撤回消息 hide需要false | true
 func DmsDeleteMessage(ctx *rosm.Ctx, GuildID, MessageID string, hide string) error {
-	urlDeleteMessage := fmt.Sprintf(urlDmsDeleteMessage, GuildID, MessageID, hide)
-	data, err := web.Web(clientConst, host+urlDeleteMessage, http.MethodDelete, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), nil)
-	log.Debugln("[DMSDeleteMessage][", host+urlDeleteMessage, "]", tool.BytesToString(data))
-	if err != nil {
-		log.Infoln("[DMSDeleteMessage]ERROR: ", err)
-		return err
-	}
-	return nil
+	return invoke(ctx, "DELETE", fmt.Sprintf(urlDmsDeleteMessage, url.PathEscape(GuildID), url.PathEscape(MessageID), url.PathEscape(hide)), nil, nil)
 }
 
-// 单聊
 func UserDeleteMessage(ctx *rosm.Ctx, MessageID, openid string) error {
-	urlDeleteMessage := fmt.Sprintf(urlDeleteUserMessage, openid, MessageID)
-	data, err := web.Web(clientConst, host+urlDeleteMessage, http.MethodDelete, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), nil)
-	log.Debugln("[UserDeleteMessage][", host+urlDeleteMessage, "]", tool.BytesToString(data))
-	if err != nil {
-		log.Infoln("[UserDeleteMessage]ERROR: ", err)
-		return err
-	}
-	return nil
+	return invoke(ctx, "DELETE", fmt.Sprintf(urlDeleteUserMessage, url.PathEscape(openid), url.PathEscape(MessageID)), nil, nil)
 }
 
-// 群聊
 func GroupDeleteMessage(ctx *rosm.Ctx, MessageID, group_openid string) error {
-	urlDeleteMessage := fmt.Sprintf(urlDeleteGroupMessage, group_openid, MessageID)
-	data, err := web.Web(clientConst, host+urlDeleteMessage, http.MethodDelete, makeHeard(ctx.Bot.(*Config).access, ctx.Bot.(*Config).BotToken.AppId), nil)
-	log.Debugln("[GroupDeleteMessage][", host+urlDeleteMessage, "]", tool.BytesToString(data))
-	if err != nil {
-		log.Infoln("[GroupDeleteMessage]ERROR: ", err)
-		return err
-	}
-	return nil
+	return invoke(ctx, "DELETE", fmt.Sprintf(urlDeleteGroupMessage, url.PathEscape(group_openid), url.PathEscape(MessageID)), nil, nil)
 }
 
 type GuildUser struct {
@@ -148,6 +81,7 @@ type GuildUser struct {
 	Roles    []string  `json:"roles"`
 	JoinedAt time.Time `json:"joined_at"`
 }
+
 type UpFileResult struct {
 	UUID     string `json:"file_uuid"` //文件 ID
 	FileINFO string `json:"file_info"` //文件信息，用于发消息接口的 media 字段使用

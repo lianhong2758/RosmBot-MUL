@@ -65,6 +65,7 @@ func SendToSelf(ctx *rosm.Ctx) NoCtxSendMsg {
 	return func(msg message.Message) rosm.H {
 		target := ctx.WithContext(ctx.Context())
 		target.IsPrivate = true
+		target.User.ID = ctx.Card().BotID
 		target.GroupID = "-" + ctx.Card().BotID
 		return target.Send(msg...)
 	}

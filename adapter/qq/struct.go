@@ -63,16 +63,20 @@ type RawGuildMessage struct {
 	SeqInChannel string    `json:"seq_in_channel"`
 	Timestamp    time.Time `json:"timestamp"`
 }
+
 type Mention struct {
-	Avatar   string `json:"avatar"`
-	Bot      bool   `json:"bot"`
-	ID       string `json:"id"`
-	Username string `json:"username"`
+	MemberOpenid string `json:"member_openid"`
+	IsYou        bool   `json:"is_you"`
+	Avatar       string `json:"avatar"`
+	Bot          bool   `json:"bot"`
+	ID           string `json:"id"`
+	Username     string `json:"username"`
 }
 
 // 群聊消息
 type RawGroupMessage struct {
-	Author struct {
+	Mentions []Mention `json:"mentions"`
+	Author   struct {
 		ID           string `json:"id"`
 		MemberOpenid string `json:"member_openid"`
 	} `json:"author"`
@@ -86,6 +90,7 @@ type RawGroupMessage struct {
 // 私聊消息
 type RawPrivateMessage struct {
 	Author struct {
+		ID         string `json:"id"`
 		UserOpenid string `json:"user_openid"`
 	} `json:"author"`
 	Content   string    `json:"content"`

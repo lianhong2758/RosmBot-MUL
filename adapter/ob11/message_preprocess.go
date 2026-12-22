@@ -7,7 +7,7 @@ import (
 )
 
 // preprocessMessageEvent 对 CQ 字符串和消息数组使用相同的预处理流程。
-func (c *Config) preprocessMessageEvent(e *Event) string {
+func preprocessMessageEvent(e *Event) string {
 	segments := ParseMessage(e.NativeMessage)
 	body := segments[:0]
 	e.ReplyMessageID = ""
@@ -16,9 +16,16 @@ func (c *Config) preprocessMessageEvent(e *Event) string {
 			e.ReplyMessageID = seg.Data["id"]
 			continue
 		}
+		if seg.Type == "at" {
+			seg = message.AT(seg.AtId())
+		}
 		body = append(body, seg)
 	}
-	e.Message, e.IsToMe = rosm.StripBotPrefix(body, tool.Int64ToString(e.SelfID), rosm.GetRosmConfig().BotName)
+	self := tool.Int64ToString(e.SelfID)
+	if e.MessageType == "guild" && e.SelfTinyID != "" {
+		self = e.SelfTinyID
+	}
+	e.Message, e.IsToMe = rosm.StripBotPrefix(body, self, rosm.GetRosmConfig().BotName)
 	var text string
 	text, e.AtList = rosm.MatchText(e.Message, func(seg message.MessageSegment) string {
 		if seg.Type == "text" {

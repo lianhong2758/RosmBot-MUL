@@ -6,7 +6,7 @@ import (
 
 // 是否是主人权限
 func OnlyMaster(ctx *rosm.Ctx) bool {
-	for _, v := range ctx.Bot.(*Config).Master {
+	for _, v := range ctx.Card().Master {
 		if v == ctx.User.ID {
 			return true
 		}
@@ -30,21 +30,21 @@ func OnlyReply(ctx *rosm.Ctx) bool {
 	return ctx.ReplyID != ""
 }
 
-func (c *Config) OnlyReply(ctx *rosm.Ctx) bool {
+func (c *Bot) OnlyReply(ctx *rosm.Ctx) bool {
 	return OnlyReply(ctx)
 }
 
 // 主人权限
-func (c *Config) OnlyMaster(ctx *rosm.Ctx) bool {
+func (c *Bot) OnlyMaster(ctx *rosm.Ctx) bool {
 	return OnlyMaster(ctx)
 }
 
 // 房东权限
-func (c *Config) OnlyOverHost(ctx *rosm.Ctx) bool {
+func (c *Bot) OnlyOverHost(ctx *rosm.Ctx) bool {
 	return OnlyOverHost(ctx)
 }
 
 // 管理员 未实现
-func (c *Config) OnlyOverAdministrator(ctx *rosm.Ctx) bool {
+func (c *Bot) OnlyOverAdministrator(ctx *rosm.Ctx) bool {
 	return OnlyOverAdministrator(ctx)
 }

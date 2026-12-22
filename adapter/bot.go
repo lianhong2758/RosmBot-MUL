@@ -11,7 +11,10 @@ var AdapterList = map[string]map[string]rosm.Boter{}
 var adapterMu sync.RWMutex
 
 // 添加bot到适配器列表
-func AddNewBot(bot rosm.Boter) {
+func AddNewBot(bot rosm.Boter) { RegisterBot(bot); rosm.MULChan <- bot.Card().MUL }
+
+// RegisterBot 仅注册实例，允许驱动独立发送注册通知。
+func RegisterBot(bot rosm.Boter) {
 	mul := bot.Card().MUL
 	adapterMu.Lock()
 	if _, ok := AdapterList[mul.BotType]; !ok {
@@ -19,14 +22,15 @@ func AddNewBot(bot rosm.Boter) {
 	}
 	AdapterList[mul.BotType][mul.BotID] = bot
 	adapterMu.Unlock()
-	rosm.MULChan <- mul
 }
 
 func Delete(bot rosm.Boter) {
 	adapterMu.Lock()
 	defer adapterMu.Unlock()
 	mul := bot.Card().MUL
-	delete(AdapterList[mul.BotType], mul.BotID)
+	if AdapterList[mul.BotType][mul.BotID] == bot {
+		delete(AdapterList[mul.BotType], mul.BotID)
+	}
 }
 
 // 获取对应bot消息,如果未找到返回nil

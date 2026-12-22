@@ -4,11 +4,11 @@ import "github.com/lianhong2758/RosmBot-MUL/message"
 
 // 快捷发送消息
 func (ctx *Ctx) Send(m ...message.MessageSegment) H {
-	MessagesMu.Lock()
-	defer MessagesMu.Unlock()
 	h := ctx.Bot.BotSend(ctx, m...)
 	ctx.logSent(h, m)
 	if h["id"] != "" && ctx.MessageID != "" {
+		MessagesMu.Lock()
+		defer MessagesMu.Unlock()
 		MessagesMapCache.Set(ctx.MessageID, append([]string{h["id"]}, MessagesMapCache.Get(ctx.MessageID)...))
 	}
 	return h
