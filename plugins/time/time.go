@@ -57,7 +57,7 @@ func init() {
 		order := reply.Text
 		m := &mode{
 			Key:     commandKey(ctx, order, reply.AtList),
-			String1: tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID),
+			RoomKey: tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID),
 			Types:   ctx.Card().BotType,
 			Word:    order,
 			Time:    ctx.Arg(1),
@@ -104,12 +104,18 @@ func init() {
 		cronRun(TimeDB)
 		return nil
 	})
-	en.OnClose(func() error { <-c.Stop().Done(); return TimeDB.sql.Close() })
+	en.OnClose(func() error {
+		<-c.Stop().Done()
+		if TimeDB.sql == nil {
+			return nil
+		}
+		return TimeDB.sql.Close()
+	})
 }
 
 func job(m mode, platformType string) func() {
 	return func() {
-		ctx := adapter.NewCtxWithPad(m.Types, m.BotID, m.String1)
+		ctx := adapter.NewCtxWithPad(m.Types, m.BotID, m.RoomKey)
 		if ctx.Bot == nil || ctx.Card().BotID != m.BotID {
 			logrus.Warn("[time] 找不到定时任务对应的机器人")
 			return

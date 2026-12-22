@@ -6,7 +6,7 @@ RosmBot-MUL 是用 Go 编写的多平台机器人框架。Local、OneBot 11 和 
 
 ## 快速启动
 
-在项目根目录使用 Go 1.24 或更高版本。当前 [main.go](main.go) 已注册 **QQ 和 Local**，OB11 的注册示例保留在注释中。
+在项目根目录使用 Go 1.26 或更高版本。当前 [main.go](main.go) 已注册 **QQ 和 Local**，OB11 的注册示例保留在注释中。
 
 - **只运行本地网页**时，在 `main.go` 中同时注释 QQ 导入、`qq.LoadConfig` 和 `app.Use(q)` 及其错误处理。保留 Local 和插件导入。
 - **同时运行 QQ** 时，首次运行会生成 `config/qq.json`。如果缺少凭证，程序会在启动 Local 前退出。填写 `token.AppId` 和 `token.AppSecret` 后重新启动。
