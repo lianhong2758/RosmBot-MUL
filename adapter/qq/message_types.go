@@ -17,7 +17,7 @@ type Content struct {
 	EventID   string      `json:"event_id,omitempty"`          //前置收到的事件ID，用于发送被动消息
 	MarkDown  *MarkDownS  `json:"markdown,omitempty"`          //markDown
 	//私聊/群聊
-	Types    int        `json:"msg_type,omitempty"` //0 是文本，1 图文混排 ，2 是 md, 3 ark，4 embed，5 at @人或@all,7 media 富媒体
+	Types    int        `json:"msg_type,omitempty"` // 0 文本，2 Markdown，6 输入状态，7 媒体，8 图文卡片
 	Keyboard *KeyboardS `json:"keyboard,omitempty"` //消息按钮
 	//群聊
 	Media  *Media `json:"media,omitempty"`   //富文本
@@ -33,22 +33,23 @@ type ReferenceS struct {
 }
 
 // embed
-type Embed struct{}
+type Embed = H
 
 // 消息按钮
-type KeyboardS struct{}
+type KeyboardS = H
 
 // MarkDown Object
 type MarkDownS struct {
-	Content string `json:"content,omitempty"`
-	ID      string `json:"custom_template_id,omitempty"` //模板ID
-	Params  []KV   `json:"params,omitempty"`
+	VerifyImage bool   `json:"force_verify_image_resource,omitempty"`
+	Content     string `json:"content,omitempty"`
+	ID          string `json:"custom_template_id,omitempty"` //模板ID
+	Params      []KV   `json:"params,omitempty"`
 }
 
 // ark
 type ArkS struct {
-	ID string `json:"template_id"` //模板ID
-	KV KV     `json:"kv"`
+	ID int `json:"template_id"` //模板ID
+	KV []H `json:"kv"`
 }
 
 type SendState struct {

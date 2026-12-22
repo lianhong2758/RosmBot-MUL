@@ -8,16 +8,16 @@ import (
 	"golang.org/x/image/draw"
 )
 
-func DrawMD(md string, font string, filepath string) error {
+func DrawMD(md string, font string, filepath string, width int) error {
 	fd, err := os.ReadFile(font)
 	if err != nil {
 		return err
 	}
 	th, _ := gmd.Preset(gmd.ThemeWhite)
 	r, err := gmd.New(gmd.Options{
-		Width: 850, Theme: &th, Font: fd,
+		Width: width, Theme: &th, Font: fd,
 		PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
-		BaseDir: "echo", Strict: true,
+		BaseDir: "", Strict: true,
 	})
 	if err != nil {
 		return err

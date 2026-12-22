@@ -2,6 +2,7 @@ package qq
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -81,6 +82,7 @@ type Mention struct {
 
 // 群聊消息
 type RawGroupMessage struct {
+	Scene       MessageScene `json:"message_scene"`
 	Attachments []attachment `json:"attachments"`
 	Mentions    []Mention    `json:"mentions"`
 	Author      struct {
@@ -96,6 +98,7 @@ type RawGroupMessage struct {
 
 // 私聊消息
 type RawPrivateMessage struct {
+	Scene       MessageScene `json:"message_scene"`
 	Attachments []attachment `json:"attachments"`
 	Author      struct {
 		ID         string `json:"id"`
@@ -104,4 +107,26 @@ type RawPrivateMessage struct {
 	Content   string    `json:"content"`
 	ID        string    `json:"id"`
 	Timestamp time.Time `json:"timestamp"`
+}
+
+// 只保留引用需要的索引，忽略 ext 中其他凭据。
+type MessageScene struct {
+	Index string `json:"-"`
+}
+
+func (s *MessageScene) UnmarshalJSON(data []byte) error {
+	var v struct {
+		Ext []string `json:"ext"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	s.Index = ""
+	for _, x := range v.Ext {
+		if id, ok := strings.CutPrefix(x, "msg_idx="); ok {
+			s.Index = id
+			break
+		}
+	}
+	return nil
 }

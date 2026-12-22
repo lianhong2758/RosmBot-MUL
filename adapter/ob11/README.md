@@ -4,7 +4,7 @@
 
 ## 启动
 
-在 main.go 导入 adapter/ob11，在 app.Run(shutdown) 前注册服务。仓库默认只启动 Local。
+在 main.go 导入 adapter/ob11，在 app.Run(shutdown) 前注册服务。当前入口已启用 QQ 和 Local。
 
 ```go
 service, err := ob11.NewConfig("ob11.json")
@@ -37,8 +37,6 @@ if err := app.Use(service); err != nil { logrus.Fatal(err) }
 
 ctx.Send、ob11.DeleteMessage 和原有包级 API 可以继续使用。需要错误处理时用 ob11.Call(ctx, action, params)，需要解码 data 时使用 ob11.CallAs[T]。单次调用受 ctx.Context() 和 api_timeout 共同约束。断开连接会取消该连接的上下文，任务应主动响应取消。
 
-消息事件走 ctx.Dispatch()，通知和请求分别交给 RunEvent。message_sent 不再参与指令匹配。入站 At 使用统一 uid 字段，出站转换为 qq。私聊优先读取 ctx.User.ID，保留旧负数房间号兼容。频道暂不支持合并转发。
+消息、通知和请求统一调用 ctx.Dispatch()，框架按事件类型分发。message_sent 不再参与指令匹配。入站 At 使用统一 uid 字段，出站转换为 qq。私聊优先读取 ctx.User.ID，保留旧负数房间号兼容。频道暂不支持合并转发。
 
-## 测试
-
-在项目根目录执行 `go test -race ./adapter/ob11`。测试使用本机临时端口，不需要真实账号。
+构建和人工核查步骤见[维护手册](../../doc/maintenance.md)。

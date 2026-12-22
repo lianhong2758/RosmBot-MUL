@@ -28,14 +28,11 @@ func UpFile(ctx *rosm.Ctx, src string, types int) (*UpFileResult, error) {
 	if path == "" {
 		return nil, errors.New("qq: unsupported media target")
 	}
-	var r UpFileResult
-	if err := invoke(ctx, "POST", path, H{"file_type": types, "url": src, "srv_send_msg": false}, &r); err != nil {
-		return nil, err
+	c, ok := ctx.Bot.(*Bot)
+	if !ok || c == nil {
+		return nil, errors.New("qq: invalid bot")
 	}
-	if r.FileINFO == "" {
-		return nil, errors.New("qq: missing file_info")
-	}
-	return &r, nil
+	return c.upload(ctx.Context(), path, src, "", types)
 }
 
 func NewDms(ctx *rosm.Ctx, userID, guildID string) (string, string, error) {

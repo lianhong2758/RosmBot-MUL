@@ -157,11 +157,11 @@ MCP 文本、结构化结果、资源链接、内嵌资源和音频等非图片�
 - 连接/发现和执行分别使用请求期限；同一服务排队等待也能取消。取消某轮发现请求不会杀死已经建立的 stdio 服务。
 - HTTP 不允许跨源重定向，避免配置的认证头被转发到另一个服务。
 - 失败连接在后续请求中重建，不自动重放失败工具调用，避免重复执行远端写操作。
-- `main.go` 处理 Ctrl+C/SIGTERM，退出时调用 `chatgpt.CloseMCP()` 关闭连接和子进程。
+- `main.go` 处理 Ctrl+C/SIGTERM，退出时由引擎执行插件注册的 `chatgpt.CloseMCP()` 关闭连接和子进程。
 
 ## 7. 配置
 
-运行配置仍为 `data/chatgpt/config.json`。完整基础示例见 [chatgpt.config.example.json](chatgpt.config.example.json)。既有文件不会被本次改造覆盖；缺少新字段时沿用默认值。配置修改后重启生效，API Key 仍可用原有主人指令修改。
+运行配置仍为 `data/chatgpt/config.json`。首次启动时引擎会写入默认配置。既有文件不会被本次改造覆盖；缺少新字段时沿用默认值。配置修改后重启生效，API Key 仍可用原有主人指令修改。
 
 `ProxyURL` 现在实际用于模型请求，填写包含 `/v1/` 的 API 基址；`Mode` 指定支持 function tools 的模型。旧第三方代理若不支持工具字段，可设 `Tools.Enabled=false` 保持文本聊天。
 
@@ -214,19 +214,4 @@ stdio 示例：
 3. 接入 SDK、stdio/HTTP、分页、缓存、超时重连和退出清理。
 4. 完成权限、身份绑定、会话隔离、旧配置兼容及回归验证。
 
-构建沿用项目原有 Makefile 的链接参数：
-
-```powershell
-go build ./...
-go vet ./...
-./scripts/test-plugin-tools.ps1
-./scripts/test-plugin-tools.ps1 -Race
-```
-
-测试脚本将测试程序编译后放到独立临时工作目录运行，避免包初始化读写真实机器人数据。测试使用本地模拟模型 API、真实 SDK 的临时 HTTP/stdio MCP 服务以及临时钱包数据库，不需要真实 API Key 或外部服务。
-
-覆盖注册冲突/未知函数/panic、嵌套和并发调用、钱包绑定参数和并发增减、JPEG/GIF、模型工具声明/历史/错误/调用上限、参数及身份校验、MCP 分页/连接复用/isError/超时/重连/子进程环境和关闭。
-
-为使自动测试和非交互启动正常运行，命令行解析从 `kanban.init()` 移到入口调用的 `kanban.Init()`；Windows 控制台设置在输出重定向时使用普通日志格式，不再 panic。既有 `-d`、`-lf`、`-nolf` 参数保留。
-
-本次验证环境：Windows/amd64、Go 1.27.3。全项目构建、`go vet ./...`、隔离测试及 `-Race` 检测已通过。验证覆盖本地模拟模型和 MCP 服务，未使用真实模型账户或部署者的外部 MCP 服务。
+以上为历史实施记录。当前版本的构建、配置和人工核查步骤见[维护手册](../docs/maintenance.md)。

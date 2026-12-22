@@ -36,15 +36,19 @@ func init() {
 			switch len(args) {
 			case 1:
 				filepath := "data/echo/md-" + strconv.FormatUint(uint64(rand.Uint32()), 10) + ".png"
-				err := DrawMD(args[0], MaokenFontFile, filepath)
+				err := DrawMD(args[0], MaokenFontFile, filepath, 850)
 				return []any{filepath}, err
 
 			case 2:
 				filepath := "data/echo/md-" + strconv.FormatUint(uint64(rand.Uint32()), 10) + ".png"
-				err := DrawMD(args[0], args[1], filepath)
+				err := DrawMD(args[0], args[1], filepath, 850)
 				return []any{filepath}, err
 			case 3:
-				err := DrawMD(args[0], args[1], args[2])
+				err := DrawMD(args[0], args[1], args[2], 850)
+				return []any{args[2]}, err
+			case 4:
+				w, _ := strconv.Atoi(args[3])
+				err := DrawMD(args[0], args[1], args[2], w)
 				return []any{args[2]}, err
 			default:
 				return nil, errors.New("nil args input error")

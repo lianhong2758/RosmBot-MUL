@@ -1,138 +1,79 @@
-﻿## RosmBot_MUL(迷迭香Bot)
-RosmBot-MUL是一个多平台bot,未来将实现一个插件多平台接入使用,本项目由golang编写
+# RosmBot-MUL · 迷迭香 Bot
 
+RosmBot-MUL 是用 Go 编写的多平台机器人框架。Local、OneBot 11 和 QQ 官方机器人共用一套插件接口。插件从 `rosm.Ctx` 读取消息、检查权限，再通过 `ctx.Send` 回复当前会话。
 
-## 命令行参数
-> `[]`代表是可选参数
-```bash
-RosmBot-Mul [-d] [-lf path] [-nolf]
+[维护手册](doc/maintenance.md) · [Local](adapter/local/README.md) · [OneBot 11](adapter/ob11/README.md) · [QQ 官方机器人](adapter/qq/README.md) · [插件互调与 MCP 设计](docs/mcp-architecture.md)
+
+## 快速启动
+
+在项目根目录使用 Go 1.24 或更高版本。当前 [main.go](main.go) 已注册 **QQ 和 Local**，OB11 的注册示例保留在注释中。
+
+- **只运行本地网页**时，在 `main.go` 中同时注释 QQ 导入、`qq.LoadConfig` 和 `app.Use(q)` 及其错误处理。保留 Local 和插件导入。
+- **同时运行 QQ** 时，首次运行会生成 `config/qq.json`。如果缺少凭证，程序会在启动 Local 前退出。填写 `token.AppId` 和 `token.AppSecret` 后重新启动。
+
+```sh
+go run . -nolf
 ```
-- **-d**: debug模式
-- **-lf data/log/test.txt**: 自定义本次的日志存储位置
-- **-nolf**: 本次不保存日志
 
-## 使用方法
+打开 [本地网页](http://127.0.0.1:8080)，勾选「@机器人」并发送空消息。启用内置回复插件时，会收到一条昵称回复。端口以 `config/local.json` 和启动日志为准。
 
-直接运行
+## 项目架构
+
+```mermaid
+flowchart TD
+    Main[main.go] --> Engine[rosm.Engine]
+    Engine --> Manager[AdapterManager]
+    Manager --> Services[Local / OB11 / QQ Service]
+    Services --> Bot[Bot 账号]
+    Bot -->|事件转换| Ctx[rosm.Event 与 Ctx]
+    Ctx -->|Dispatch| Dispatcher[Dispatcher]
+    Registry[Registry 匹配索引] --> Dispatcher
+    Dispatcher -->|匹配规则| Handler[插件 Handler]
+    Handler -->|ctx.Send| Bot
 ```
-	进入main.go
-	注释或取消注释掉需要的平台或插件
-	运行run.bat
+
+| 目录或入口 | 职责 |
+| --- | --- |
+| [main.go](main.go) 和 [kanban](kanban/) | 解析启动参数，设置日志，导入插件，选择适配器和框架配置路径 |
+| [rosm](rosm/) | `Engine` 管理启动与退出，`Registry` 收集插件，`Dispatcher` 执行匹配，`Ctx` 提供权限、状态、发送和会话 API |
+| [adapter](adapter/) | `Service` 管理连接和重连，`Bot` 代表具体账号，负责事件转换和平台 API 调用 |
+| [message](message/) | 表示文本、图片、回复和 At 等消息段，提供统一日志展示 |
+| [plugins](plugins/) | 提供对话、复读、插件管理和定时任务等功能。`plugins/test` 包含实际运行的 @回复、帮助、撤回、表情和图片插件 |
+| [tool](tool/) | 提供房间键编解码、数值转换、限流及网络工具 |
+| `config/` 和 `data/` | 分别保存框架与适配器配置，以及插件数据、数据库和日志 |
+
+### 一条消息如何触发插件
+
+适配器把平台事件转换成 `rosm.Event`，通过 `rosm.NewCtx` 创建上下文并调用 `Dispatch()`。普通消息依次经过以下阶段。
+
+```text
+Next 会话等待 → OnAllMessage → OnMessage → OnWord → OnRex → OnSurplusMessage
 ```
-之后运行即可
 
-## 本地网页测试
+规则不通过时继续查找。处理器成功执行且开启阻断时立即结束。普通消息、精确词或正则处理器任一成功执行后，跳过兜底阶段。通知和请求按各自的事件类型分发。细节见 [调度器](rosm/dispatcher.go)。
 
-启动后打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)，即可在浏览器切换用户和房间，测试插件的文字、图片及延迟回复。首次运行自动创建 `config/local.json`；配置和用法见 [本地适配器说明](adapter/local/README.md)。
+## 添加一个插件
 
-## 部署方法
+例如在 `plugins/hello/hello.go` 中注册一个命令，然后在 `main.go` 的导入区加入 `_ "github.com/lianhong2758/RosmBot-MUL/plugins/hello"`，重新构建即可。
 
-- ~~[mys部署]~~
-- [qq官方bot部署]( server/qq/README.md)
-- [ob11协议部署]( server/ob11/README.md)
+```go
+package hello
 
-## 插件互调与 MCP
+import (
+    "github.com/lianhong2758/RosmBot-MUL/message"
+    "github.com/lianhong2758/RosmBot-MUL/rosm"
+)
 
-内部 `[]string -> []any` 调用接口、ChatGPT 本地工具及外部 MCP 配置见 [架构与使用说明](docs/mcp-architecture.md)，配置模板见 [ChatGPT 配置示例](docs/chatgpt.config.example.json)。
-
-## 插件编写教程
-
-1注册插件
-```
 func init() {
-	en := c.Register("chat", &c.PluginData{//第一个参数是插件名,用于区分插件
-		DefaultOff: false,    //是否默认禁用本插件
-		Name:       "@回复",    //插件名,用于help
-		Help:       "- @机器人", //帮助信息,用于help
-		//DataFolder: "chat",				   //可选,创建插件的数据文件夹,不需要数据存储则不需要填写
-		//Config: map[string]string{"1": "1"},//可选,配置每个插件独立的config,传入带有默认值的结构体指针即可
-	})
-	//这里是匹配词------这里设置是否阻断继续匹配
-	//还有.SetRule()设置指令初始化函数
-    //MUL()设置插件专用的平台,一般在插件调用了对应平台的server包后填写
-	//完全词匹配,因为前缀config默认为[]string{"/",""},所以这里可以匹配 "" 或者 "/"
-	en.OnWord("").SetBlock(true).SetRule(rosm.OnlyAtMe()).Handle(func(ctx *rosm.Ctx) {
-		ctx.Send(message.Text(rosm.GetRandBotName(), "不在呢~"))
-	})
-	//除此之外还有别的匹配方法
-	//匹配正则
-	en.OnRex(`^/你好`).Handle(func(ctx *rosm.Ctx) {})
-	//匹配事件rosm.FriendRecall
-	en.OnNoticeWithType(rosm.FriendRecall).Handle(func(ctx *rosm.Ctx) {})
-
+    p := rosm.Register(&rosm.PluginData{Name: "问候", Help: "- 你好"})
+    p.OnWord("你好").Handle(func(ctx *rosm.Ctx) {
+        ctx.Send(message.Text("你好！"))
+    })
 }
 ```
-### 2. 事件与参数
 
-通过 ctx.Text、ctx.Message、ctx.User.ID、ctx.MessageID、ctx.GroupID、ctx.GuildID 和 ctx.ReplyID 读取事件。适配器用 rosm.NewCtx(bot, event) 创建上下文，收到消息时调用 ctx.Dispatch()。内部重放用 ctx.RunWord()。
+默认 `CmdStar` 包含 `""` 和 `"/"`，上面的插件可以匹配「你好」和「/你好」。更多示例见[维护手册](docs/maintenance.md)。
 
-正则匹配的 ctx.Arg(0) 是完整匹配，捕获组从 1 开始。ctx.Arg、ArgInt、ArgInt64、ArgFloat64 和 ArgBool 在越界或转换失败时返回零值。若需要区分非法输入和数字零，请自行解析原字符串。
-
-权限判断使用 ctx.IsMaster()、ctx.IsOwner()、ctx.IsAdmin() 和 ctx.IsReply()，群主和管理员判断包含更高权限。ctx.IsGroup() 用于区分普通群聊。
-
-临时数据使用 ctx.Set(key, value)、ctx.Get(key)、ctx.Delete(key) 或 rosm.GetState[T](ctx, key)。原始事件使用 rosm.RawEvent[T](ctx)。每次分发使用独立的上下文，避免复制已使用的 Ctx。
-
-### At 占位符
-
-OB11 提取回复 ID 并跳过前导空白后，只识别一次开头的机器人 At 或已配置的机器人昵称。该前缀设置 ctx.IsAtMe，不占用 ctx.AtList。OB11 私聊使用 ctx.IsPrivate 判断，普通私聊不会自动满足 OnlyAtMe。
-
-正文每个 At 按出现顺序生成一个 [at]，对应 ctx.AtList 中的一个目标。重复目标和正文里的机器人均保留。ctx.At(0) 取第一个目标，越界返回空字符串。全体成员的目标是 "all"，仅允许单个用户时需明确排除。普通文本中的 [at] 会转义。匹配时保留正文中的空白，正则可使用 \s* 处理平台插入的空格。
-
-~~~go
-en.OnRex(`^查询\s*\[at\]\s*$`).SetRule(rosm.OnlyAtN(1)).Handle(func(ctx *rosm.Ctx) {
-    uid := ctx.At(0)
-    if uid == "all" || uid == "" { return }
-    ctx.Send(message.Text("用户 ID：", uid))
-})
-~~~
-
-OnlyAt() 要求至少一个正文目标，OnlyAtN(n) 要求恰好 n 个，NoAtForOther() 要求没有正文目标。其他适配器可将 At 转换成 message.AT(id)，然后使用 rosm.StripBotPrefix 和 rosm.MatchText 生成一致的匹配文本和目标列表。
-
-### 多轮交互
-
-ctx.SessionKey() 区分平台、机器人、频道、房间、私聊和用户。ctx.RoomKey() 可用于群共享状态，ctx.UserKey() 可用于跨房间的用户状态。对应的 SameSession、SameRoom、SameUser 方法返回规则。
-
-~~~go
-en.OnWord("确认昵称").Handle(func(ctx *rosm.Ctx) {
-    reply, err := ctx.Ask("请输入昵称", 30*time.Second)
-    if err != nil { return }
-    ok, err := ctx.Confirm("确认使用该昵称？请回复是或否", 30*time.Second)
-    if err == nil && ok {
-        ctx.Send(message.Text("昵称已确认：", reply.Text))
-    }
-})
-~~~
-
-WaitNext、Ask 和 Confirm 默认只消费同一会话的下一条匹配消息。WaitNext 和 Ask 可附加规则。Confirm 会跳过无法识别的回复。通过 ctx.WithContext(parent) 创建带取消信号的新上下文，事件数据只读共享，临时状态及匹配结果独立。发送本身是同步操作，等待超时无法中断正在执行的底层发送。
-
-3发送消息
-```
-1)文本或者图片消息
-ctx.Send(xxx)
-xxx有很多,可以无限续接,逗号分开
-message包里为通用的结构,可以在任意平台使用
-其中文本消息用message.Text(any)
-byte图片用message.ImageByte(img []byte)
-at用message.AT(id string)
-reply用message.Reply()
-其余看源码学习...
-```
-4更改发送房间
-```
-为目标房间创建新上下文，设置对应的 GroupID 和 GuildID，避免修改原事件。
-```
-5部分接口(可能存在没有及时更新,导致调用出错的情况,如有请反馈)
-```
-//接口存放在server/平台id/openapi里面,请导入对应的包进行使用
-//举例
-import	"github.com/lianhong2758/RosmBot-MUL/server/mys"
-result, err := mys.GetRoomList(ctx)
-```
-
-6启用插件
-```
-如果编写的插件没有在plugins/test里面,请手动在main.go里面进行导入注册
-```
 ## 特别鸣谢
 [ZeroBot](https://github.com/wdvxdr1123/ZeroBot)提供部分代码借鉴
 ## 相关地址
