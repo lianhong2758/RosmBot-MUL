@@ -49,12 +49,12 @@ func init() {
 		if presetName == "" {
 			return "", nil
 		}
-		if tool.IsExist(en.DataFolder + "preset" + "/" + presetName + ".txt") {
+		if tool.PathExists(en.DataFolder + "preset" + "/" + presetName + ".txt") {
 			contentb, err := os.ReadFile(en.DataFolder + "preset" + "/" + presetName + ".txt")
 			if err != nil {
 				return "", err
 			}
-			return tool.BytesToString(contentb), nil
+			return string(contentb), nil
 		}
 		return "", nil
 	}
@@ -72,7 +72,7 @@ func init() {
 		}
 		//未获取到
 		if len(cache.Get(key)) == 0 {
-			presetName, _ := rosm.PluginDB.FindString(en.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID))
+			presetName, _ := rosm.PluginDB.FindString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
 			prese, err := getPrese(presetName)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
@@ -139,16 +139,16 @@ func init() {
 	en.OnRex(`^设置预设\s*(\S+)`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		presetName := ctx.Arg(1)
 		contentfile := en.DataFolder + "preset" + "/" + ctx.Arg(1) + ".txt"
-		if tool.IsExist(contentfile) {
+		if tool.PathExists(contentfile) {
 			//记录预设名
-			rosm.PluginDB.InsertString(en.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID), presetName)
+			rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), presetName)
 			ctx.Send(message.Text("设置预设`", presetName, "`成功"))
 		} else {
 			ctx.Send(message.Text("设置预设`", presetName, "`失败: 预设不存在"))
 		}
 	})
 	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
-		_ = rosm.PluginDB.InsertString(en.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID), "")
+		_ = rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), "")
 		ctx.Send(message.Text(message.Text("删除预设成功")))
 	})
 	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {

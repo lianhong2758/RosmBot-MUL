@@ -38,7 +38,7 @@ func GuildMsgContent(ctx *rosm.Ctx, msg ...message.MessageSegment) *Content {
 			cnt.Reference = &ReferenceS{ID: ctx.MessageID, NeedError: true}
 		}
 	}
-	cnt.Text = tool.HideURL(cnt.Text)
+	cnt.Text = tool.MaskURLs(cnt.Text)
 	cnt.MsgID = ctx.MessageID
 	return cnt
 }
@@ -73,7 +73,7 @@ func GroupMsgContent(ctx *rosm.Ctx, msg ...message.MessageSegment) *Content {
 			cnt.MarkDown = &MarkDownS{Content: message.Data["content"], ID: message.Data["id"], Params: parm}
 		}
 	}
-	cnt.Text = tool.HideURL(cnt.Text)
+	cnt.Text = tool.MaskURLs(cnt.Text)
 	cnt.MsgID = ctx.MessageID
 	return cnt
 }

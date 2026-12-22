@@ -78,10 +78,10 @@ func NewCtx(bottype, botid, group, guild string) *rosm.Ctx {
 	return rosm.NewCtx(FindBoter(bottype, botid), rosm.Event{GroupID: group, GuildID: guild})
 }
 func NewCtxWithPad(bottype, botid, padString string) *rosm.Ctx {
-	gr, gu := tool.SplitPadString(padString)
+	gr, gu := tool.DecodeRoomKey(padString)
 	return NewCtx(bottype, botid, gr, gu)
 }
 func NewCtxWithTypeAndPad(botid, typeAndTypeString string) *rosm.Ctx {
-	types, pad := tool.SplitTypeAndPadString(typeAndTypeString)
+	types, pad := tool.SplitPlatformRoomKey(typeAndTypeString)
 	return NewCtxWithPad(types, botid, pad)
 }

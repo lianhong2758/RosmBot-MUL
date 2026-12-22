@@ -57,7 +57,7 @@ func init() {
 		order := reply.Text
 		m := &mode{
 			Key:     commandKey(ctx, order, reply.AtList),
-			String1: tool.MergePadString(ctx.GroupID, ctx.GuildID),
+			String1: tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID),
 			Types:   ctx.Card().BotType,
 			Word:    order,
 			Time:    ctx.Arg(1),

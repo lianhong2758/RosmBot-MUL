@@ -7,7 +7,6 @@ import (
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/tidwall/gjson"
 )
 
@@ -114,12 +113,12 @@ func GetMessage(ctx *rosm.Ctx, messageID string) MessageContent {
 		"message_id": messageID,
 	}).Data
 	m := MessageContent{
-		Elements:    ParseMessage(tool.StringToBytes(rsp.Get("message").Raw)),
+		Elements:    ParseMessage([]byte(rsp.Get("message").Raw)),
 		MessageId:   rsp.Get("message_id").String(),
 		MessageType: rsp.Get("message_type").String(),
 		Sender:      &User{},
 	}
-	err := json.Unmarshal(tool.StringToBytes(rsp.Get("sender").Raw), m.Sender)
+	err := json.Unmarshal([]byte(rsp.Get("sender").Raw), m.Sender)
 	if err != nil {
 		return MessageContent{}
 	}

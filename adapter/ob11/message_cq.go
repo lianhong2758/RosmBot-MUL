@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/tidwall/gjson"
 )
 
@@ -24,7 +23,7 @@ func (m Message) CQString() string {
 // msg is the value of key "message" of the data unmarshalled from the
 // API response JSON.
 func ParseMessage(msg []byte) message.Message {
-	x := gjson.Parse(tool.BytesToString(msg))
+	x := gjson.ParseBytes(msg)
 	if x.IsArray() {
 		return ParseMessageFromArray(x)
 	} else {

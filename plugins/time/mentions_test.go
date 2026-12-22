@@ -18,7 +18,7 @@ func TestStoredMentions(t *testing.T) {
 	if restored.At(0) != "123" || restored.At(1) != "456" || len(restored.Message) != 3 || restored.Message[1].AtId() != "123" {
 		t.Fatal(restored.Message)
 	}
-	if commandKey(ctx, "old", nil) != tool.MergePadString("room", "")+"old" {
+	if commandKey(ctx, "old", nil) != tool.EncodeRoomKey("room", "")+"old" {
 		t.Fatal("legacy key changed")
 	}
 }

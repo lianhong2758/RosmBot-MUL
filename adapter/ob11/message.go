@@ -48,7 +48,7 @@ func CustomNode(nickname string, userID int64, content interface{}) message.Mess
 		str = Message(c).String()
 	default:
 		b, _ := json.Marshal(content)
-		str = tool.BytesToString(b)
+		str = string(b)
 	}
 	return message.MessageSegment{
 		Type: "node",
@@ -74,15 +74,15 @@ func SendToSelf(ctx *rosm.Ctx) NoCtxSendMsg {
 // FakeSenderForwardNode ...
 func FakeSenderForwardNode(ctx *rosm.Ctx, msgs ...message.MessageSegment) message.MessageSegment {
 	return CustomNode(
-		CardOrNickName(ctx, tool.StringToInt64(ctx.User.ID)),
-		tool.StringToInt64(ctx.User.ID),
+		CardOrNickName(ctx, tool.Int64OrZero(ctx.User.ID)),
+		tool.Int64OrZero(ctx.User.ID),
 		msgs)
 }
 
 // SendFakeForwardToGroup ...
 func SendFakeForwardToGroup(ctx *rosm.Ctx, msgs ...message.MessageSegment) NoCtxSendMsg {
 	return func(msg message.Message) rosm.H {
-		return rosm.H{"id": SendGroupForwardMessage(ctx, tool.StringToInt64(ctx.GroupID), message.Message{
+		return rosm.H{"id": SendGroupForwardMessage(ctx, tool.Int64OrZero(ctx.GroupID), message.Message{
 			FakeSenderForwardNode(ctx, msg...),
 			FakeSenderForwardNode(ctx, msgs...),
 		}).Get("message_id").String()}

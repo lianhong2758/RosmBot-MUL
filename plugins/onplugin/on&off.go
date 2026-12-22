@@ -25,7 +25,7 @@ func init() {
 			ctx.Send(message.Text("未找到插件: ", name))
 			return
 		}
-		err := rosm.PluginDB.InsertOff(name, tool.MergePadString(ctx.GroupID, ctx.GuildID), false)
+		err := rosm.PluginDB.InsertOff(name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), false)
 		if err != nil {
 			ctx.Send(message.Text(name, "启用失败,ERROR: ", err))
 			return
@@ -38,7 +38,7 @@ func init() {
 			ctx.Send(message.Text("未找到插件: ", name))
 			return
 		}
-		err := rosm.PluginDB.InsertOff(name, tool.MergePadString(ctx.GroupID, ctx.GuildID), true)
+		err := rosm.PluginDB.InsertOff(name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), true)
 		if err != nil {
 			ctx.Send(message.Text(name, "禁用失败,ERROR: ", err))
 			return
@@ -70,7 +70,7 @@ func init() {
 	en.OnWord(`早安`).SetRule(rosm.OnlyOverAdministrator(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		on := rosm.PluginIsOn(rosm.GetBoten())(ctx)
 		if !on {
-			err := rosm.PluginDB.InsertOff(rosm.GetBoten().Name, tool.MergePadString(ctx.GroupID, ctx.GuildID), false)
+			err := rosm.PluginDB.InsertOff(rosm.GetBoten().Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), false)
 			if err != nil {
 				ctx.Send(message.Text("响应失败,ERROR: ", err))
 				return
@@ -84,7 +84,7 @@ func init() {
 	en.OnWord(`晚安`).SetRule(rosm.OnlyOverAdministrator(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		on := rosm.PluginIsOn(rosm.GetBoten())(ctx)
 		if on {
-			err := rosm.PluginDB.InsertOff(rosm.GetBoten().Name, tool.MergePadString(ctx.GroupID, ctx.GuildID), true)
+			err := rosm.PluginDB.InsertOff(rosm.GetBoten().Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), true)
 			if err != nil {
 				ctx.Send(message.Text("沉默失败,ERROR: ", err))
 				return

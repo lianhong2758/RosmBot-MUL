@@ -49,7 +49,7 @@ func UploadGroupFile(ctx *rosm.Ctx, groupID int64, file, name, folder string) AP
 //
 //	msg: FILE_NOT_FOUND FILE_SYSTEM_UPLOAD_API_ERROR ...
 func UploadThisGroupFile(ctx *rosm.Ctx, file, name, folder string) APIResponse {
-	return UploadGroupFile(ctx, tool.StringToInt64(ctx.GroupID), file, name, folder)
+	return UploadGroupFile(ctx, tool.Int64OrZero(ctx.GroupID), file, name, folder)
 }
 
 // GetFile 下载收到的群文件或私聊文件

@@ -4,8 +4,6 @@ import (
 	"encoding/base64"
 	"net/url"
 	"strings"
-
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 )
 
 func resolveURI(addr string) (network, address string) {
@@ -18,7 +16,7 @@ func resolveURI(addr string) (network, address string) {
 			uri.Scheme = scheme // remove `+unix`/`+tcp4`
 			if ext == "unix" {
 				uri.Host, uri.Path, _ = strings.Cut(uri.Path, ":")
-				uri.Host = base64.RawURLEncoding.EncodeToString(tool.StringToBytes(uri.Host)) // special handle for unix
+				uri.Host = base64.RawURLEncoding.EncodeToString([]byte(uri.Host)) // special handle for unix
 			}
 			address = uri.String()
 		}

@@ -1,9 +1,10 @@
 package ob11
 
 import (
+	"strconv"
+
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 )
 
 // preprocessMessageEvent 对 CQ 字符串和消息数组使用相同的预处理流程。
@@ -21,7 +22,7 @@ func preprocessMessageEvent(e *Event) string {
 		}
 		body = append(body, seg)
 	}
-	self := tool.Int64ToString(e.SelfID)
+	self := strconv.FormatInt(e.SelfID, 10)
 	if e.MessageType == "guild" && e.SelfTinyID != "" {
 		self = e.SelfTinyID
 	}

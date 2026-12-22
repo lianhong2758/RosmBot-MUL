@@ -1,9 +1,10 @@
 package test
 
 import (
+	"time"
+
 	"github.com/lianhong2758/RosmBot-MUL/adapter/ob11"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/sirupsen/logrus"
 )
 
@@ -22,7 +23,11 @@ func init() {
 		id := ctx.MessageID
 		if sids := rosm.GetMessageIDFormMapCache(id); len(sids) > 0 {
 			for _, sid := range sids {
-				tool.WaitWhile()
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(2 * time.Second):
+				}
 				ob11.DeleteMessage(ctx, sid)
 				logrus.Info("[delete]跟随撤回消息", ctx.MessageID, " - ", sid)
 			}

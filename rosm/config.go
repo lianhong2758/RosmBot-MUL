@@ -8,42 +8,31 @@ import (
 	"path/filepath"
 
 	"github.com/lianhong2758/RosmBot-MUL/kanban"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/sirupsen/logrus"
 )
 
 // LoadConfig 按传入路径读取配置，首次使用时创建目录并写入默认值。
 func LoadConfig(path string, v any) error {
-	if tool.IsNotExist(path) {
-		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-			return err
-		}
-		data, err := json.MarshalIndent(v, "", "  ")
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(path, data, 0666)
-	}
 	data, err := os.ReadFile(path)
-	if err != nil {
+	if err == nil {
+		return json.Unmarshal(data, v)
+	}
+	if !os.IsNotExist(err) {
 		return err
 	}
-	return json.Unmarshal(data, v)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return CreateConfig(path, v)
 }
 
 // 覆盖型创建插件config
 func CreateConfig(path string, v any) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(data)
-	return err
+	return os.WriteFile(path, data, 0666)
 }
 
 // 保存插件的config

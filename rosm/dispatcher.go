@@ -5,7 +5,6 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -26,7 +25,7 @@ func (ctx *Ctx) RunEvent(kind EventType) bool { return ctx.engineOf().dispatch(c
 func (d *Dispatcher) run(ctx *Ctx, kind EventType) (blocked bool) {
 	defer func() {
 		if v := recover(); v != nil {
-			log.Errorf("[rosm] %s panic: %v\n%s", kind, v, tool.BytesToString(debug.Stack()))
+			log.Errorf("[rosm] %s panic: %v\n%s", kind, v, debug.Stack())
 		}
 	}()
 	r := d.registry

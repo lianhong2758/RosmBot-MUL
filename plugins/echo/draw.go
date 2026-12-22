@@ -4,7 +4,6 @@ import (
 	"image/png"
 	"os"
 
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/lianhong2758/gmd"
 	"golang.org/x/image/draw"
 )
@@ -23,5 +22,5 @@ func DrawMD(md string, font string, filepath string) error {
 	if err != nil {
 		return err
 	}
-	return r.RenderToFile(tool.StringToBytes(md), filepath)
+	return r.RenderToFile([]byte(md), filepath)
 }

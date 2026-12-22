@@ -20,7 +20,7 @@ type mentionKey struct {
 
 func commandKey(ctx *rosm.Ctx, word string, ids []string) string {
 	if len(ids) == 0 {
-		return tool.MergePadString(ctx.GroupID, ctx.GuildID) + word
+		return tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID) + word
 	}
 	data, _ := json.Marshal(mentionKey{ctx.RoomKey(), word, ids})
 	return mentionPrefix + base64.RawURLEncoding.EncodeToString(data)
