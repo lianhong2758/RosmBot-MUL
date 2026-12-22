@@ -43,14 +43,20 @@ type WebsocketPayload struct {
 	T  string          `json:"t,omitempty"`
 }
 
+type attachment struct {
+	URL         string `json:"url"`
+	ContentType string `json:"content_type"`
+}
+
 // guild message
 type RawGuildMessage struct {
-	Author    *User  `json:"author"`
-	ChannelID string `json:"channel_id"`
-	Content   string `json:"content"`
-	GuildID   string `json:"guild_id"`
-	ID        string `json:"id"`
-	Member    struct {
+	Attachments []attachment `json:"attachments"`
+	Author      *User        `json:"author"`
+	ChannelID   string       `json:"channel_id"`
+	Content     string       `json:"content"`
+	GuildID     string       `json:"guild_id"`
+	ID          string       `json:"id"`
+	Member      struct {
 		JoinedAt time.Time `json:"joined_at"`
 		Nick     string    `json:"nick"`
 		Roles    []string  `json:"roles"`
@@ -75,8 +81,9 @@ type Mention struct {
 
 // 群聊消息
 type RawGroupMessage struct {
-	Mentions []Mention `json:"mentions"`
-	Author   struct {
+	Attachments []attachment `json:"attachments"`
+	Mentions    []Mention    `json:"mentions"`
+	Author      struct {
 		ID           string `json:"id"`
 		MemberOpenid string `json:"member_openid"`
 	} `json:"author"`
@@ -89,7 +96,8 @@ type RawGroupMessage struct {
 
 // 私聊消息
 type RawPrivateMessage struct {
-	Author struct {
+	Attachments []attachment `json:"attachments"`
+	Author      struct {
 		ID         string `json:"id"`
 		UserOpenid string `json:"user_openid"`
 	} `json:"author"`

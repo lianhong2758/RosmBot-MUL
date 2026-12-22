@@ -10,7 +10,11 @@ func init() {
 		Name: "@回复",
 		Help: "- @机器人",
 	})
-	en.OnWord("").SetBlock(true).SetRule(rosm.OnlyAtMe(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	// 单独唤醒不依赖命令前缀，也不应拦截图片等非文本消息。
+	onlyWake := func(ctx *rosm.Ctx) bool {
+		return ctx.Text == "" && len(ctx.Message) == 0 && !ctx.HasAt()
+	}
+	en.OnMessage().SetRule(rosm.OnlyAtMe(), onlyWake).Handle(func(ctx *rosm.Ctx) {
 		ctx.Send(message.Text(rosm.GetRandBotName(), "不在呢~"))
 	})
 }

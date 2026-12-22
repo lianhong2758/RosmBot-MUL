@@ -87,5 +87,8 @@ type RosmConfig struct {
 }
 
 func GetRandBotName() string {
+	if len(config.BotName) == 0 {
+		return "机器人"
+	}
 	return config.BotName[rand.IntN(len(config.BotName))]
 }

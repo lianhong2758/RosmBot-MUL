@@ -192,11 +192,12 @@ func (bot *Bot) receive(w http.ResponseWriter, r *http.Request) {
 	}
 	entry := Entry{ID: id, Direction: "user", Time: time.Now(), UserID: input.UserID, UserName: input.UserName, GroupID: input.GroupID, GuildID: input.GuildID, ReplyTo: input.ReplyTo, Segments: segments}
 	bot.hub.publish(packet{Kind: "message", Message: &entry})
+	body, named := rosm.StripBotPrefix(segments[contentStart:], "", rosm.GetRosmConfig().BotName)
 	ctx := rosm.NewCtx(bot, rosm.Event{
 		GroupID: input.GroupID, GuildID: input.GuildID, GroupName: "本地测试",
-		User: rosm.User{ID: input.UserID, Name: input.UserName, Role: input.Role},
-		Text: strings.TrimLeft(input.Text, " "), MessageID: id, IsAtMe: input.AtMe || strings.HasPrefix(input.GroupID, "-"),
-		Message: segments[contentStart:], ReplyID: input.ReplyTo, Raw: input,
+		User:      rosm.User{ID: input.UserID, Name: input.UserName, Role: input.Role},
+		MessageID: id, IsAtMe: named || input.AtMe || strings.HasPrefix(input.GroupID, "-"),
+		Message: body, ReplyID: input.ReplyTo, Raw: input,
 	}).WithContext(bot.lifetime)
 	go func() {
 		defer func() { <-bot.active; bot.hub.publish(packet{Kind: "done", MessageID: id}) }()

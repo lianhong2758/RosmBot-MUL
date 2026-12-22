@@ -12,6 +12,7 @@ import (
 
 func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 	e := rosm.Event{PlatformType: p.T}
+	var attachments []attachment
 	switch p.T {
 	case "C2C_MESSAGE_CREATE":
 		r := new(RawPrivateMessage)
@@ -19,18 +20,20 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 			return nil
 		}
 		e.Raw = r
+		attachments = r.Attachments
 		e.User.ID = cmp.Or(r.Author.UserOpenid, r.Author.ID)
 		e.GroupID = e.User.ID
 		e.IsPrivate = true
 		e.IsAtMe = true
 		e.MessageID = r.ID
-		e.Message = message.Message{message.Text(strings.TrimSpace(r.Content))}
+		e.Message, _ = rosm.StripBotPrefix(message.Message{message.Text(strings.TrimSpace(r.Content))}, "", rosm.GetRosmConfig().BotName)
 	case "GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE":
 		r := new(RawGroupMessage)
 		if json.Unmarshal(p.D, r) != nil {
 			return nil
 		}
 		e.Raw = r
+		attachments = r.Attachments
 		e.GroupID = cmp.Or(r.GroupOpenid, r.GroupID)
 		e.User.ID = cmp.Or(r.Author.MemberOpenid, r.Author.ID)
 		e.User.Name = e.User.ID[max(0, len(e.User.ID)-8):]
@@ -42,6 +45,8 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		}
 		e.Message = segments(r.Content, r.Mentions, true)
 		if p.T == "GROUP_AT_MESSAGE_CREATE" {
+			// 群 @ 事件已移除唤醒 At，保留正文中的重复 At，仅清理空白和昵称。
+			e.Message, _ = rosm.StripBotPrefix(e.Message, "", rosm.GetRosmConfig().BotName)
 			e.IsAtMe = true
 		} else {
 			e.Message, e.IsAtMe = rosm.StripBotPrefix(e.Message, self, rosm.GetRosmConfig().BotName)
@@ -52,6 +57,7 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 			return nil
 		}
 		e.Raw = r
+		attachments = r.Attachments
 		e.GroupID = r.ChannelID
 		e.GuildID = r.GuildID
 		e.User.ID = r.Author.ID
@@ -65,6 +71,14 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 	}
 	if e.GroupID == "" || e.User.ID == "" || e.MessageID == "" {
 		return nil
+	}
+	// 附件也属于正文，避免将纯图片消息识别成单独唤醒。
+	for _, a := range attachments {
+		kind := "file"
+		if strings.HasPrefix(a.ContentType, "image/") {
+			kind = "image"
+		}
+		e.Message = append(e.Message, message.MessageSegment{Type: kind, Data: message.H{"url": a.URL, "file": a.URL}})
 	}
 	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
 	return rosm.NewCtx(c, e)

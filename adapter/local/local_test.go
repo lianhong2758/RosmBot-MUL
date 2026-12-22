@@ -18,6 +18,7 @@ import (
 
 	"github.com/lianhong2758/RosmBot-MUL/adapter"
 	"github.com/lianhong2758/RosmBot-MUL/message"
+	_ "github.com/lianhong2758/RosmBot-MUL/plugins/test"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
@@ -323,5 +324,24 @@ func TestHTTPValidationAndShutdown(t *testing.T) {
 	cfg.Address = "0.0.0.0:8080"
 	if _, err := New(cfg); err == nil {
 		t.Fatal("non-loopback listener allowed")
+	}
+}
+
+func TestLocalWakeReply(t *testing.T) {
+	bot := startBot(t)
+	events := openEvents(t, bot, "")
+	for _, at := range []bool{false, true} {
+		input := incoming("雪儿")
+		input.AtMe = at
+		if at {
+			input.Text = " "
+		}
+		id := postMessage(t, bot, input)
+		response := awaitEvent(t, events, func(event packet) bool {
+			return event.Kind == "message" && event.Message.Direction == "bot" && event.Message.ReplyTo == id
+		})
+		if !strings.HasSuffix(response.Message.Segments[0].Data["text"], "不在呢~") {
+			t.Fatal("missing wake reply")
+		}
 	}
 }

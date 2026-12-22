@@ -1,28 +1,18 @@
 package qq
 
-import "github.com/lianhong2758/RosmBot-MUL/rosm"
+import (
+	"slices"
+
+	"github.com/lianhong2758/RosmBot-MUL/rosm"
+)
 
 func (c *Bot) OnlyReply(ctx *rosm.Ctx) bool {
 	return ctx.ReplyID != ""
 }
 
-// 主人
+// 群和私聊使用平台返回的 OpenID，频道使用用户 ID。仅信任显式配置的账号。
 func (c *Bot) OnlyMaster(ctx *rosm.Ctx) bool {
-	switch ctx.PlatformType {
-	case "C2C_MESSAGE_CREATE":
-		return false
-	case "GROUP_AT_MESSAGE_CREATE":
-		return false
-	case "DIRECT_MESSAGE_CREATE", "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
-		for _, v := range c.Master {
-			if v == ctx.User.ID {
-				return true
-			}
-		}
-		return false
-	default:
-		return false
-	}
+	return ctx != nil && ctx.User.ID != "" && c.BotCard != nil && slices.Contains(c.Master, ctx.User.ID)
 }
 
 // 群主权限 未实现
