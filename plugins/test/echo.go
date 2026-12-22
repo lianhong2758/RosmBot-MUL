@@ -6,7 +6,6 @@ import (
 	"github.com/FloatTech/imgfactory"
 	"github.com/lianhong2758/RosmBot-MUL/adapter/ob11"
 	"github.com/lianhong2758/RosmBot-MUL/message"
-	draw "github.com/lianhong2758/RosmBot-MUL/plugins/public"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	"github.com/lianhong2758/marktoimage"
 )
@@ -31,7 +30,12 @@ func init() {
 		}
 	})
 	en.OnRex(`^用markdown渲染([\s\S]+)$`).Handle(func(ctx *rosm.Ctx) {
-		data, err := os.ReadFile(draw.MaokenFontFile)
+		path, err := publicFontPath("maoken")
+		if err != nil {
+			ctx.Send(message.Text("ERROR: ", err))
+			return
+		}
+		data, err := os.ReadFile(path)
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return
@@ -59,31 +63,31 @@ func init() {
 		txt := ctx.Being.ResultWord[3]
 		switch font {
 		case "用终末体":
-			font = draw.SyumatuFontFile
+			font = "syumatu"
 		case "用终末变体":
-			font = draw.NisiFontFile
+			font = "nisi"
 		case "用紫罗兰体":
-			font = draw.VioletEvergardenFontFile
+			font = "violet"
 		case "用樱酥体":
-			font = draw.SakuraFontFile
+			font = "sakura"
 		case "用Consolas体":
-			font = draw.ConsolasFontFile
+			font = "consolas"
 		case "用苹方体":
-			font = draw.FontFile
+			font = "regular"
 		case "猫啃体":
-			font = draw.MaokenFontFile
+			font = "maoken"
 		default:
-			font = draw.MaokenFontFile
+			font = "maoken"
 		}
 		if ctx.Being.ResultWord[2] == "" {
-			image, err := draw.StringToPic(txt, font)
+			image, err := publicImage("public.draw.pic", txt, font)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
 			}
 			ctx.Send(message.ImageByte(image))
 		} else {
-			image, err := draw.StringToShake(txt, font)
+			image, err := publicImage("public.draw.shake", txt, font)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return

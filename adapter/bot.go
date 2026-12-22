@@ -1,29 +1,38 @@
 package adapter
 
 import (
+	"sync"
+
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 )
 
 var AdapterList = map[string]map[string]rosm.Boter{}
+var adapterMu sync.RWMutex
 
 // 添加bot到适配器列表
 func AddNewBot(bot rosm.Boter) {
 	mul := bot.Card().MUL
+	adapterMu.Lock()
 	if _, ok := AdapterList[mul.BotType]; !ok {
 		AdapterList[mul.BotType] = map[string]rosm.Boter{}
 	}
 	AdapterList[mul.BotType][mul.BotID] = bot
+	adapterMu.Unlock()
 	rosm.MULChan <- mul
 }
 
 func Delete(bot rosm.Boter) {
+	adapterMu.Lock()
+	defer adapterMu.Unlock()
 	mul := bot.Card().MUL
 	delete(AdapterList[mul.BotType], mul.BotID)
 }
 
 // 获取对应bot消息,如果未找到返回nil
 func GetBoter(botid string) rosm.Boter {
+	adapterMu.RLock()
+	defer adapterMu.RUnlock()
 	//一级遍历所有平台
 	for _, v := range AdapterList {
 		if boter, ok := v[botid]; ok {
@@ -35,6 +44,8 @@ func GetBoter(botid string) rosm.Boter {
 
 // 获取bot消息,如果未找到返回相应平台的随机boter,如果对应平台没有bot,则返回nil
 func FindBoter(bottype, botid string) rosm.Boter {
+	adapterMu.RLock()
+	defer adapterMu.RUnlock()
 	botlist, ok := AdapterList[bottype]
 	if !ok {
 		return nil
@@ -42,11 +53,16 @@ func FindBoter(bottype, botid string) rosm.Boter {
 	if boter, ok := botlist[botid]; ok {
 		return boter
 	}
-	return GetRandBot(bottype)
+	for _, bot := range botlist {
+		return bot
+	}
+	return nil
 }
 
 // 获取对应平台的随机boter,如果没有则返回nil
 func GetRandBot(bottype string) rosm.Boter {
+	adapterMu.RLock()
+	defer adapterMu.RUnlock()
 	for _, v := range AdapterList[bottype] {
 		return v
 	}

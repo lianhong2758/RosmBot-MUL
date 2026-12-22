@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
-	draw "github.com/lianhong2758/RosmBot-MUL/plugins/public"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
@@ -26,7 +25,7 @@ func init() {
 		}
 		msg.WriteString("*******************")
 		//ctx.Send(message.Text(msg.String()))
-		image, err := draw.StringToPic(msg.String(), draw.MaokenFontFile)
+		image, err := publicImage("public.draw.pic", msg.String(), "maoken")
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return

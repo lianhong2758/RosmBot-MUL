@@ -2,6 +2,7 @@ package walle
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
@@ -34,8 +35,12 @@ func StringToShake(txt string, font string) (pic []byte, err error) {
 		}
 	}
 	w, h := testcov.MeasureString(txt)
-	for range 10{
-		cov := gg.NewContext(int(w+float64(len([]rune(txt)))*nilx)+40, int((h+nily)*float64(len(strlist)))+30)
+	width, height := int(w+float64(len([]rune(txt)))*nilx)+40, int((h+nily)*float64(len(strlist)))+30
+	if width > 8192 || height > 8192 || int64(width)*int64(height) > 4_000_000 {
+		return nil, fmt.Errorf("rendered image is too large")
+	}
+	for range 10 {
+		cov := gg.NewContext(width, height)
 		cov.SetRGB(1, 1, 1)
 		cov.Clear()
 		if err = cov.ParseFontFace(data, 30); err != nil {
@@ -51,7 +56,9 @@ func StringToShake(txt string, font string) (pic []byte, err error) {
 		s = append(s, imgfactory.Size(cov.Image(), 0, 0).Image())
 	}
 	var buf bytes.Buffer
-	gif.EncodeAll(&buf, imgfactory.MergeGif(5, s))
+	if err := gif.EncodeAll(&buf, imgfactory.MergeGif(5, s)); err != nil {
+		return nil, err
+	}
 	return buf.Bytes(), nil
 }
 func StringToPic(txt string, font string) (pic []byte, err error) {
@@ -74,7 +81,11 @@ func StringToPic(txt string, font string) (pic []byte, err error) {
 		}
 	}
 	w, h := testcov.MeasureString(txt)
-	cov := gg.NewContext(int(w+float64(len([]rune(txt)))*nilx)+40, int((h+nily)*float64(len(strlist)))+30)
+	width, height := int(w+float64(len([]rune(txt)))*nilx)+40, int((h+nily)*float64(len(strlist)))+30
+	if width > 8192 || height > 8192 || int64(width)*int64(height) > 4_000_000 {
+		return nil, fmt.Errorf("rendered image is too large")
+	}
+	cov := gg.NewContext(width, height)
 	cov.SetRGB(1, 1, 1)
 	cov.Clear()
 	if err = cov.ParseFontFace(data, 30); err != nil {

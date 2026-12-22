@@ -1,56 +1,58 @@
-﻿package chatgpt
+package chatgpt
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"io"
 	"net/http"
-	"strconv"
+	"strings"
 	"time"
 )
 
-const (
-	// baseURL  = "https://api.openai.com/v1/"
-	//proxyURL           = "https://gpt.a20safe.com/v1/"
-	proxyURL = "https://api.alioth.center/akasha-whisper/v1/"
-)
-
-// var modelList = []string{
-// 	"gpt-4o-mini",
-// 	"gpt-4o",
-// 	"gpt-3.5-turbo",
-// }
-
-// chatGPTResponseBody 响应体
 type chatGPTResponseBody struct {
-	ID      string       `json:"id"`
-	Object  string       `json:"object"`
-	Created int          `json:"created"`
-	Model   string       `json:"model"`
 	Choices []chatChoice `json:"choices"`
 	Usage   chatUsage    `json:"usage"`
 }
 
-// chatGPTRequestBody 请求体
 type chatGPTRequestBody struct {
-	Model       string        `json:"model,omitempty"`
-	Messages    []chatMessage `json:"messages,omitempty"`
-	Temperature float64       `json:"temperature,omitempty"`
-	N           int           `json:"n,omitempty"`
-	MaxTokens   int           `json:"max_tokens,omitempty"`
+	Model      string           `json:"model"`
+	Messages   []chatMessage    `json:"messages"`
+	Tools      []toolDefinition `json:"tools,omitempty"`
+	ToolChoice string           `json:"tool_choice,omitempty"`
 }
 
-// chatMessage 消息
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role       string     `json:"role"`
+	Content    any        `json:"content"`
+	ToolCalls  []toolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+}
+
+type toolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+type toolDefinition struct {
+	Type     string             `json:"type"`
+	Function functionDefinition `json:"function"`
+}
+
+type functionDefinition struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Parameters  any    `json:"parameters"`
 }
 
 type chatChoice struct {
-	Index        int `json:"index"`
-	Message      chatMessage
-	FinishReason string `json:"finish_reason"`
+	Message      chatMessage `json:"message"`
+	FinishReason string      `json:"finish_reason"`
 }
 
 type chatUsage struct {
@@ -59,54 +61,44 @@ type chatUsage struct {
 	TotalTokens      int `json:"total_tokens"`
 }
 
-var client = &http.Client{
-	Transport: &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-	},
-	Timeout: time.Minute * 5,
-}
+var client = &http.Client{Timeout: 5 * time.Minute}
 
-// completions gtp3.5文本模型回复
-// curl https://api.openai.com/v1/chat/completions
-// -H "Content-Type: application/json"
-// -H "Authorization: Bearer YOUR_API_KEY"
-// -d '{ "model": "gpt-3.5-turbo",  "messages": [{"role": "user", "content": "Hello!"}]}'
-func completions(messages []chatMessage, apiKey string, model string) (*chatGPTResponseBody, error) {
-	com := chatGPTRequestBody{
-		Messages: messages,
+func completions(ctx context.Context, messages []chatMessage, cfg chatConfig, tools []toolDefinition, final bool) (*chatGPTResponseBody, error) {
+	request := chatGPTRequestBody{Model: cfg.Mode, Messages: messages, Tools: tools}
+	if len(tools) > 0 {
+		request.ToolChoice = "auto"
+		if final {
+			request.ToolChoice = "none"
+		}
 	}
-	// default model
-	if com.Model == "" {
-		com.Model = model
-	}
-
-	body, err := json.Marshal(com)
+	body, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
-
-	req, err := http.NewRequest(http.MethodPost, proxyURL+"chat/completions", bytes.NewReader(body))
+	base := strings.TrimRight(cfg.ProxyURL, "/")
+	if base == "" {
+		base = "https://api.openai.com/v1"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-
-	req.Header.Set("Accept", "application/json; charset=utf-8")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", apiKey))
-	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-
+	req.Header.Set("Authorization", "Bearer "+cfg.Apikey)
+	req.Header.Set("Content-Type", "application/json")
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()
-
-	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusBadRequest {
-		return nil, errors.New("response error: " + strconv.Itoa(res.StatusCode))
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return nil, fmt.Errorf("chat completions HTTP %d", res.StatusCode)
 	}
-
-	v := new(chatGPTResponseBody)
-	if err = json.NewDecoder(res.Body).Decode(&v); err != nil {
+	var result chatGPTResponseBody
+	if err := json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(&result); err != nil {
 		return nil, err
 	}
-	return v, nil
+	if len(result.Choices) == 0 {
+		return nil, fmt.Errorf("chat completions returned no choices")
+	}
+	return &result, nil
 }

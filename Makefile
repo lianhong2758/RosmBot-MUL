@@ -12,7 +12,7 @@ build:
 	@go install github.com/tc-hib/go-winres@latest
 	@cd ${KANBANPATH} &&  go-winres make
 	@go build -ldflags=-checklinkname=0
-	@cd ${KANBANPATH} && rm *.syso
+	@cd ${KANBANPATH} && del *.syso
 	@echo "Done!"
 	
 build_proto:

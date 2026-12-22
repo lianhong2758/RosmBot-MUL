@@ -16,7 +16,7 @@ import (
 	"github.com/FloatTech/imgfactory"
 	"github.com/FloatTech/rendercard"
 	"github.com/disintegration/imaging"
-	font "github.com/lianhong2758/RosmBot-MUL/plugins/public"
+	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
 func drawScore16(a *scdata) (image.Image, error) {
@@ -61,14 +61,14 @@ func drawScore16(a *scdata) (image.Image, error) {
 	// draw info(name,coin,etc)
 	canvas.SetRGB255(0, 0, 0)
 
-	if err := canvas.LoadFontFace(font.BoldFontFile, 50); err != nil {
+	if err := loadPublicFont(canvas, "bold", 50); err != nil {
 		return nil, err
 	}
 	// draw head
 	canvas.DrawStringWrapped(a.nickname, 350, 180, 0.5, 0.5, 0.5, 0.5, gg.AlignLeft)
 	canvas.Fill()
 
-	if err := canvas.LoadFontFace(font.FontFile, 30); err != nil {
+	if err := loadPublicFont(canvas, "regular", 30); err != nil {
 		return nil, err
 	}
 	canvas.DrawStringAnchored(hourWord, 350, 280, 0, 0)
@@ -91,7 +91,7 @@ func drawScore16(a *scdata) (image.Image, error) {
 	canvas.Fill()
 	canvas.SetRGB255(255, 255, 255)
 
-	if err := canvas.LoadFontFace(font.BoldFontFile, 20); err != nil {
+	if err := loadPublicFont(canvas, "bold", 20); err != nil {
 		panic(err)
 	}
 	canvas.DrawStringAnchored("Created By RosmBot", float64(imgDX)/2, float64(imgDY)-20, 0.5, 0.5) // zbp
@@ -134,14 +134,14 @@ func drawScore15(a *scdata) (image.Image, error) {
 	monthWord := time.Now().Format("01/02")
 	hourWord := getHourWord(time.Now())
 
-	if err = canvas.LoadFontFace(font.BoldFontFile, float64(back.Bounds().Size().X)*0.1); err != nil {
+	if err = loadPublicFont(canvas, "bold", float64(back.Bounds().Size().X)*0.1); err != nil {
 		return nil, err
 	}
 	canvas.SetRGB(0, 0, 0)
 	canvas.DrawString(hourWord, float64(back.Bounds().Size().X)*0.1, float64(back.Bounds().Size().Y)*1.2)
 	canvas.DrawString(monthWord, float64(back.Bounds().Size().X)*0.6, float64(back.Bounds().Size().Y)*1.2)
 
-	if err = canvas.LoadFontFace(font.FontFile, float64(back.Bounds().Size().X)*0.04); err != nil {
+	if err = loadPublicFont(canvas, "regular", float64(back.Bounds().Size().X)*0.04); err != nil {
 		return nil, err
 	}
 	canvas.DrawString(a.nickname+fmt.Sprintf(" ATRI币+%d", a.inc), float64(back.Bounds().Size().X)*0.1, float64(back.Bounds().Size().Y)*1.3)
@@ -202,7 +202,7 @@ func drawScore17(a *scdata) (image.Image, error) {
 	hourWord := getHourWord(time.Now())
 	canvas.SetRGB255(0, 0, 0)
 
-	if err := canvas.LoadFontFace(font.MaokenFontFile, 24); err != nil {
+	if err := loadPublicFont(canvas, "maoken", 24); err != nil {
 		return nil, err
 	}
 	getNameLengthWidth, _ := canvas.MeasureString(a.nickname)
@@ -224,7 +224,7 @@ func drawScore17(a *scdata) (image.Image, error) {
 	canvas.DrawString(a.nickname, 140, 80)
 	canvas.DrawStringAnchored(hourWord, 140, 120, 0, 0)
 
-	if err := canvas.LoadFontFace(font.MaokenFontFile, 24); err != nil {
+	if err := loadPublicFont(canvas, "maoken", 24); err != nil {
 		return nil, err
 	}
 	canvas.DrawStringAnchored("ATRI币 + "+strconv.Itoa(a.inc), 40, float64(imgDY-90), 0, 0)
@@ -245,7 +245,7 @@ func drawScore17(a *scdata) (image.Image, error) {
 
 	// Draw Zerobot-Plugin information
 	canvas.SetRGB255(255, 255, 255)
-	if err := canvas.LoadFontFace(font.MaokenFontFile, 20); err != nil {
+	if err := loadPublicFont(canvas, "maoken", 20); err != nil {
 		return nil, err
 	}
 	canvas.DrawStringAnchored("Created By RosmBot", float64(imgDX)/2, float64(imgDY)-20, 0.5, 0.5) // zbp
@@ -256,7 +256,11 @@ func drawScore17(a *scdata) (image.Image, error) {
 }
 
 func drawScore18(a *scdata) (img image.Image, err error) {
-	fontdata, err := os.ReadFile(font.GlowSansFontFile)
+	fontPath, err := publicFontPath("glow")
+	if err != nil {
+		return nil, err
+	}
+	fontdata, err := os.ReadFile(fontPath)
 	if err != nil {
 		return
 	}
@@ -477,4 +481,27 @@ func customtext(a *scdata, fontdata []byte, cw, ch, aw float64, textcolor color.
 
 	img = canvas.Image()
 	return
+}
+
+func publicFontPath(name string) (string, error) {
+	values, err := rosm.CallFunc("public.font.get", []string{name})
+	if err != nil {
+		return "", err
+	}
+	if len(values) != 1 {
+		return "", fmt.Errorf("invalid font result")
+	}
+	path, ok := values[0].(string)
+	if !ok {
+		return "", fmt.Errorf("invalid font path")
+	}
+	return path, nil
+}
+
+func loadPublicFont(canvas *gg.Context, name string, size float64) error {
+	path, err := publicFontPath(name)
+	if err != nil {
+		return err
+	}
+	return canvas.LoadFontFace(path, size)
 }

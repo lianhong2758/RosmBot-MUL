@@ -21,11 +21,19 @@ RosmBot-Mul [-d] [-lf path] [-nolf]
 ```
 之后运行即可
 
+## 本地网页测试
+
+启动后打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)，即可在浏览器切换用户和房间，测试插件的文字、图片及延迟回复。首次运行自动创建 `config/local.json`；配置和用法见 [本地适配器说明](adapter/local/README.md)。
+
 ## 部署方法
 
 - ~~[mys部署]~~
 - [qq官方bot部署]( server/qq/README.md)
 - [ob11协议部署]( server/ob11/README.md)
+
+## 插件互调与 MCP
+
+内部 `[]string -> []any` 调用接口、ChatGPT 本地工具及外部 MCP 配置见 [架构与使用说明](docs/mcp-architecture.md)，配置模板见 [ChatGPT 配置示例](docs/chatgpt.config.example.json)。
 
 ## 插件编写教程
 

@@ -9,7 +9,8 @@ import (
 
 var isDebug bool
 
-func init() {
+// Init 在 main 中解析命令行，避免包导入时消费宿主程序（例如 go test）的参数。
+func Init() {
 	//log_file
 	path := flag.String("lf", "data/log/"+time.Now().Format("2006_01_02_15_04_05")+".log", "log file path")
 	notSaveLogs := flag.Bool("nolf", false, "不保存日志文件")
@@ -20,7 +21,10 @@ func init() {
 		SetLogWithNewFile(*path)
 	}
 	isDebug = *d
-	log.Debug("IN DEBUG MODE")
+	if isDebug {
+		log.SetLevel(log.DebugLevel)
+		log.Debug("IN DEBUG MODE")
+	}
 	//kanban
 	Kanban()
 }

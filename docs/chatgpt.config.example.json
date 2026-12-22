@@ -1,0 +1,18 @@
+{
+  "Apikey": "",
+  "ProxyURL": "https://api.openai.com/v1/",
+  "Mode": "gpt-4o-mini",
+  "Tools": {
+    "Enabled": true,
+    "LocalAllow": [
+      "public.wallet.get",
+      "public.draw.pic",
+      "public.draw.shake"
+    ],
+    "MaxRounds": 8,
+    "MaxCalls": 32,
+    "CallTimeoutSeconds": 30,
+    "TurnTimeoutSeconds": 180
+  },
+  "MCPServers": []
+}

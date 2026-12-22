@@ -2,15 +2,16 @@
 package score
 
 import (
+	"fmt"
 	"image"
 	"math/rand"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/FloatTech/imgfactory"
 	"github.com/lianhong2758/RosmBot-MUL/kanban"
 	"github.com/lianhong2758/RosmBot-MUL/message"
-	walle "github.com/lianhong2758/RosmBot-MUL/plugins/public"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/lianhong2758/RosmBot-MUL/tool/web"
@@ -105,9 +106,19 @@ func init() {
 		// 更新钱包
 		rank := getrank(level)
 		add := 1 + rand.Intn(10) + rank*5 // 等级越高获得的钱越高
-		err = walle.InsertWalletOf(uid, add)
+		_, err = rosm.CallFunc("public.wallet.add", []string{uid, strconv.Itoa(add)})
 		if err != nil {
 			ctx.Send(message.Text("ERROR4: ", err))
+			return
+		}
+		balance, err := rosm.CallFunc("public.wallet.get", []string{uid})
+		if err != nil {
+			ctx.Send(message.Text("ERROR4: ", err))
+			return
+		}
+		money, ok := balanceValue(balance)
+		if !ok {
+			ctx.Send(message.Text(fmt.Errorf("invalid wallet result")))
 			return
 		}
 		alldata := scdata{
@@ -117,7 +128,7 @@ func init() {
 			uid:        uid,
 			nickname:   ctx.Being.User.Name,
 			inc:        add,
-			score:      walle.GetWalletOf(uid),
+			score:      money,
 			level:      level,
 			rank:       rank,
 		}
@@ -305,4 +316,12 @@ func initPic(picFile, userurl string) (avatar []byte, err error) {
 		avatar, _ = os.ReadFile(kanban.Path)
 	}
 	return avatar, os.WriteFile(picFile, data, 0644)
+}
+
+func balanceValue(values []any) (int, bool) {
+	if len(values) != 1 {
+		return 0, false
+	}
+	money, ok := values[0].(int)
+	return money, ok
 }
