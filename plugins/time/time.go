@@ -44,7 +44,7 @@ func init() {
 			"- /删除指令xxx",
 		DataFolder: "time",
 	})
-	en.OnRex(`^/记录在(.*)的指令`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/记录在(.*)的指令$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		reply, err := ctx.Ask("发送想要记录的指令:", time.Minute)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
@@ -56,7 +56,7 @@ func init() {
 		}
 		order := reply.Text
 		m := &mode{
-			Key:     tool.MergePadString(ctx.GroupID, ctx.GuildID) + order,
+			Key:     commandKey(ctx, order, reply.AtList),
 			String1: tool.MergePadString(ctx.GroupID, ctx.GuildID),
 			Types:   ctx.Card().BotType,
 			Word:    order,
@@ -83,7 +83,7 @@ func init() {
 		// 允许往正在执行的 cron 中添加任务
 		jobsMu.Lock()
 		defer jobsMu.Unlock()
-		key := tool.MergePadString(ctx.GroupID, ctx.GuildID) + ctx.Arg(1)
+		key := commandKey(ctx, ctx.Arg(1), ctx.AtList)
 		if id, ok := entryIDMap[key]; ok {
 			if err := TimeDB.Delete(key); err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
@@ -108,8 +108,7 @@ func job(m mode, platformType string) func() {
 			logrus.Warn("[time] 找不到定时任务对应的机器人")
 			return
 		}
-		ctx.Text = m.Word
-		ctx.Message = message.Message{message.Text(m.Word)}
+		restoreCommand(ctx, m)
 		ctx.User.ID = m.UserID
 		ctx.PlatformType = platformType
 		ctx.RunWord()

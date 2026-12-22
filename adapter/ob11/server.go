@@ -2,7 +2,6 @@ package ob11
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	"github.com/lianhong2758/RosmBot-MUL/tool"
@@ -15,13 +14,12 @@ func (c *Config) process(e *Event) {
 	switch e.PostType {
 	// 消息事件
 	case "message", "message_sent":
-		c.preprocessMessageEvent(e)
-		mess := Message(e.Message).CQString()
+		mess := c.preprocessMessageEvent(e)
 		switch e.MessageType {
 		// 私聊信息
 		case "private":
 			ctx := rosm.NewCtx(c, rosm.Event{
-				GuildID: "",
+				AtList:  e.AtList,
 				GroupID: "-" + tool.Int64ToString(e.Sender.ID),
 				Text:    mess,
 				User: rosm.User{
@@ -31,7 +29,7 @@ func (c *Config) process(e *Event) {
 				MessageID: tool.BytesToString(e.RawMessageID),
 				Message:   e.Message, Raw: e, Type: e.PostType, PlatformType: e.MessageType, NoticeType: e.NoticeType, ReplyID: e.ReplyMessageID,
 			})
-			ctx.IsAtMe = true
+			ctx.IsAtMe = e.IsToMe
 			ctx.Dispatch()
 		// 群聊信息
 		case "group":
@@ -102,45 +100,5 @@ func preprocessNoticeEvent(e *Event) {
 		e.IsToMe = e.TargetID == e.SelfID
 	} else {
 		e.IsToMe = e.UserID == e.SelfID
-	}
-}
-
-// preprocessMessageEvent 返回信息事件
-func (c *Config) preprocessMessageEvent(e *Event) {
-	e.Message = ParseMessage(e.NativeMessage)
-	e.IsToMe = false
-	// 处理是否是回复消息,at消息
-	var f = func() {}
-	for i, m := range e.Message {
-		if m.Type == "reply" {
-			e.ReplyMessageID = m.Data["id"]
-			f = func() { e.Message = append(e.Message[:i], e.Message[i+1:]...) }
-			continue
-		}
-		if m.Type == "at" {
-			e.AtList = append(e.AtList, m.Data["qq"])
-		}
-	}
-	f()
-	if len(e.Message) == 0 {
-		return
-	}
-	//判断at
-	if e.Message[0].Type == "at" && tool.Int64ToString(e.SelfID) == e.Message[0].Data["qq"] {
-		e.IsToMe = true
-		e.Message = e.Message[1:]
-		e.AtList = e.AtList[1:]
-		return
-	}
-	if e.Message[0].Type == "text" {
-		e.Message[0].Data["text"] = strings.TrimLeft(e.Message[0].Data["text"], " ") // Trim!
-		text := e.Message[0].Data["text"]
-		for _, nickname := range rosm.GetRosmConfig().BotName {
-			if strings.HasPrefix(text, nickname) {
-				e.IsToMe = true
-				e.Message[0].Data["text"] = strings.TrimLeft(text[len(nickname):], " ") //Trim!
-				return
-			}
-		}
 	}
 }

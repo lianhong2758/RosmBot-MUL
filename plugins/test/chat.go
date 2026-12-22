@@ -10,7 +10,7 @@ func init() {
 		Name: "@回复",
 		Help: "- @机器人",
 	})
-	en.OnWord("").SetBlock(true).SetRule(rosm.OnlyAtMe()).Handle(func(ctx *rosm.Ctx) {
+	en.OnWord("").SetBlock(true).SetRule(rosm.OnlyAtMe(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		ctx.Send(message.Text(rosm.GetRandBotName(), "不在呢~"))
 	})
 }

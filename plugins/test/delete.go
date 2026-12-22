@@ -12,7 +12,7 @@ func init() {
 		Name: "撤回消息",
 		Help: "- 撤回",
 	})
-	en.OnWord("撤回").MUL(ob11.BotType).SetRule(rosm.OnlyMaster(), rosm.OnlyReply()).Handle(func(ctx *rosm.Ctx) {
+	en.OnWord("撤回").MUL(ob11.BotType).SetRule(rosm.OnlyMaster(), rosm.OnlyReply(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		ob11.DeleteMessage(ctx, ctx.ReplyID)
 		ob11.DeleteMessage(ctx, ctx.MessageID)
 		logrus.Info("[delete]撤回消息", ctx.ReplyID, " - ", ctx.MessageID)

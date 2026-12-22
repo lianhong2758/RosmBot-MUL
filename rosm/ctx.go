@@ -49,7 +49,11 @@ type User struct {
 
 func NewCtx(bot Boter, event Event) *Ctx {
 	if event.Text == "" && len(event.Message) > 0 {
-		event.Text = event.Message.ExtractPlainText()
+		text, ids := MatchText(event.Message, nil)
+		event.Text = strings.TrimLeft(text, " ")
+		if len(ids) > 0 {
+			event.AtList = ids
+		}
 	}
 	if event.Type == "" {
 		event.Type = "message"

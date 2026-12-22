@@ -26,12 +26,12 @@ func OnlyAtMe() Rule {
 	}
 }
 
-func NoAtForOther() Rule {
-	return func(ctx *Ctx) bool {
-		//atme,noat
-		return ctx.IsAtMe || len(ctx.AtList) == 0
-	}
-}
+// NoAtForOther 排除带有正文 At 的消息，唤醒前缀不占目标位置。
+func NoAtForOther() Rule { return func(ctx *Ctx) bool { return !ctx.HasAt() } }
+
+func OnlyAt() Rule { return (*Ctx).HasAt }
+
+func OnlyAtN(n int) Rule { return func(ctx *Ctx) bool { return ctx.AtCount() == n } }
 
 func OnlyTheRoom(roomid, roomid2 string) Rule {
 	return func(ctx *Ctx) bool {

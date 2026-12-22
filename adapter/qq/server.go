@@ -2,6 +2,7 @@ package qq
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
@@ -66,29 +67,8 @@ func (c *Config) process(playload *WebsocketPayload) {
 			log.Errorln("[info]", err)
 			return
 		}
-		atme := false
-		//判断@
-		// if strings.Contains(raw.Content, "<@!"+c.Ready.User.ID+">") {
-		// 	atme = true
-		// 	raw.Content = strings.TrimSpace(strings.Replace(raw.Content, "<@!"+c.Ready.User.ID+">", "", 1))
-		// 	raw.Mentions = raw.Mentions[1:]
-		// }
-		word := raw.Content
-		at := []string{}
-		msg := message.Message{}
-		for _, v := range raw.Mentions {
-			at = append(at, v.ID)
-			before, after, found := strings.Cut(word, "<@!"+v.ID+">")
-			if !found {
-				before, after, found = strings.Cut(word, "<@"+v.ID+">")
-			}
-			if found {
-				msg = append(msg, message.Text(before), message.AT(v.ID))
-				word = after
-			}
-		}
-		msg = append(msg, message.Text(word))
-		word = msg.ExtractPlainText()
+		msg, atme := guildMessage(raw, c.Ready.User.ID)
+		word, at := rosm.MatchText(msg, nil)
 		ctx := rosm.NewCtx(c, rosm.Event{
 			IsPrivate: playload.T == "DIRECT_MESSAGE_CREATE",
 			GroupID:   raw.ChannelID,
@@ -105,4 +85,31 @@ func (c *Config) process(playload *WebsocketPayload) {
 		})
 		ctx.Dispatch()
 	}
+}
+
+// 只识别平台声明的目标，按正文顺序保留重复 At。
+var guildAt = regexp.MustCompile("<@!?([^<>[:space:]]+)>")
+
+func guildMessage(raw *RawGuildMessage, self string) (message.Message, bool) {
+	known := make(map[string]bool, len(raw.Mentions))
+	for _, target := range raw.Mentions {
+		known[target.ID] = true
+	}
+	var msg message.Message
+	start := 0
+	for _, pos := range guildAt.FindAllStringSubmatchIndex(raw.Content, -1) {
+		id := raw.Content[pos[2]:pos[3]]
+		if !known[id] {
+			continue
+		}
+		if pos[0] > start {
+			msg = append(msg, message.Text(raw.Content[start:pos[0]]))
+		}
+		msg = append(msg, message.AT(id))
+		start = pos[1]
+	}
+	if start < len(raw.Content) {
+		msg = append(msg, message.Text(raw.Content[start:]))
+	}
+	return rosm.StripBotPrefix(msg, self, rosm.GetRosmConfig().BotName)
 }

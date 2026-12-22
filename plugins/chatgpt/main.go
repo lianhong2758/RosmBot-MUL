@@ -64,7 +64,7 @@ func init() {
 
 	en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).Handle(func(ctx *rosm.Ctx) {
 		var messages []chatMessage
-		args := ctx.Arg(1)
+		args := ctx.AtText(ctx.Arg(1))
 		key := ctx.SessionKey()
 		unlock := lockSession(key)
 		defer unlock()
@@ -107,14 +107,14 @@ func init() {
 		ctx.Send(message.Reply(), message.Text(result.Reply, "\n本次消耗token: ", result.Usage.PromptTokens, "+", result.Usage.CompletionTokens, "=", result.Usage.TotalTokens))
 	})
 
-	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		configMu.Lock()
 		config.Apikey = ctx.Arg(1)
 		en.SaveConfig()
 		configMu.Unlock()
 		ctx.Send(message.Text("设置成功"))
 	})
-	en.OnRex(`^(删除|添加)预设\s*(\S+)\s+(.*)$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^(删除|添加)预设\s*(\S+)\s+(.*)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		modename := ctx.Arg(2)
 		content := ctx.Arg(3)
 		if ctx.Arg(1) == "添加" {
@@ -139,7 +139,7 @@ func init() {
 		}
 		ctx.Send(message.Text("删除预设`", modename, "`成功"))
 	})
-	en.OnRex(`^设置预设\s*(\S+)`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^设置预设\s*(\S+)`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		presetName := ctx.Arg(1)
 		contentfile := en.DataFolder + "preset" + "/" + ctx.Arg(1) + ".txt"
 		if tool.IsExist(contentfile) {
@@ -150,11 +150,11 @@ func init() {
 			ctx.Send(message.Text("设置预设`", presetName, "`失败: 预设不存在"))
 		}
 	})
-	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		_ = rosm.PluginDB.InsertString(en.Name, tool.MergePadString(ctx.GroupID, ctx.GuildID), "")
 		ctx.Send(message.Text(message.Text("删除预设成功")))
 	})
-	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		if ctx.Arg(1) == "列表" {
 			lists := []string{}
 			files, _ := os.ReadDir(en.DataFolder + "preset")

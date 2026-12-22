@@ -72,6 +72,22 @@ func init() {
 
 临时数据使用 ctx.Set(key, value)、ctx.Get(key)、ctx.Delete(key) 或 rosm.GetState[T](ctx, key)。原始事件使用 rosm.RawEvent[T](ctx)。每次分发使用独立的上下文，避免复制已使用的 Ctx。
 
+### At 占位符
+
+OB11 提取回复 ID 并跳过前导空白后，只识别一次开头的机器人 At 或已配置的机器人昵称。该前缀设置 ctx.IsAtMe，不占用 ctx.AtList。OB11 私聊使用 ctx.IsPrivate 判断，普通私聊不会自动满足 OnlyAtMe。
+
+正文每个 At 按出现顺序生成一个 [at]，对应 ctx.AtList 中的一个目标。重复目标和正文里的机器人均保留。ctx.At(0) 取第一个目标，越界返回空字符串。全体成员的目标是 "all"，仅允许单个用户时需明确排除。普通文本中的 [at] 会转义。匹配时保留正文中的空白，正则可使用 \s* 处理平台插入的空格。
+
+~~~go
+en.OnRex(`^查询\s*\[at\]\s*$`).SetRule(rosm.OnlyAtN(1)).Handle(func(ctx *rosm.Ctx) {
+    uid := ctx.At(0)
+    if uid == "all" || uid == "" { return }
+    ctx.Send(message.Text("用户 ID：", uid))
+})
+~~~
+
+OnlyAt() 要求至少一个正文目标，OnlyAtN(n) 要求恰好 n 个，NoAtForOther() 要求没有正文目标。其他适配器可将 At 转换成 message.AT(id)，然后使用 rosm.StripBotPrefix 和 rosm.MatchText 生成一致的匹配文本和目标列表。
+
 ### 多轮交互
 
 ctx.SessionKey() 区分平台、机器人、频道、房间、私聊和用户。ctx.RoomKey() 可用于群共享状态，ctx.UserKey() 可用于跨房间的用户状态。对应的 SameSession、SameRoom、SameUser 方法返回规则。

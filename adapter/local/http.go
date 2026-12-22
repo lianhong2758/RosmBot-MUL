@@ -198,9 +198,6 @@ func (bot *Bot) receive(w http.ResponseWriter, r *http.Request) {
 		Text: strings.TrimLeft(input.Text, " "), MessageID: id, IsAtMe: input.AtMe || strings.HasPrefix(input.GroupID, "-"),
 		Message: segments[contentStart:], ReplyID: input.ReplyTo, Raw: input,
 	}).WithContext(bot.lifetime)
-	if input.AtMe {
-		ctx.AtList = []string{bot.card.BotID}
-	}
 	go func() {
 		defer func() { <-bot.active; bot.hub.publish(packet{Kind: "done", MessageID: id}) }()
 		ctx.Dispatch()
