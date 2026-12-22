@@ -63,7 +63,9 @@ func buildMessage(ctx *rosm.Ctx, guild bool, parts []message.MessageSegment) (*o
 			text.WriteString(d["text"])
 			continue
 		case "link":
-			text.WriteString(d["text"] + " " + d["url"])
+			text.WriteString(d["text"])
+			text.WriteByte(' ')
+			text.WriteString(d["url"])
 			continue
 		case "at":
 			if !guild {
@@ -72,7 +74,9 @@ func buildMessage(ctx *rosm.Ctx, guild bool, parts []message.MessageSegment) (*o
 			if d["uid"] == "all" {
 				text.WriteString("@everyone")
 			} else {
-				text.WriteString("<@!" + d["uid"] + ">")
+				text.WriteString("<@!")
+				text.WriteString(d["uid"])
+				text.WriteByte('>')
 			}
 			continue
 		case "reply", "replyuser":
