@@ -100,7 +100,7 @@ func segments(content string, mentions []Mention, group bool) message.Message {
 	start := 0
 	for _, pos := range guildAt.FindAllStringSubmatchIndex(content, -1) {
 		id := content[pos[2]:pos[3]]
-		if !known[id] && !(group && id == "all") {
+		if !known[id] && (!group || id != "all") {
 			continue
 		}
 		if pos[0] > start {

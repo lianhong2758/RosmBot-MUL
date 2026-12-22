@@ -1,11 +1,5 @@
+version: "2"
+
 linters:
-  enable:
-    - unused
   disable:
     - errcheck
-
-linters-settings:
-  unused:
-    funcs:
-      - ".*\\.Send(Post)?": "ignore"
-      - ".*\\.RunEvent": "ignore"

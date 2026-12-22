@@ -133,12 +133,8 @@ func (bot *Bot) prepareSegments(ctx *rosm.Ctx, segments message.Message) message
 }
 
 func (bot *Bot) mediaURI(source, kind string) (string, error) {
-	if strings.HasPrefix(source, "url://") {
-		source = strings.TrimPrefix(source, "url://")
-	}
-	if strings.HasPrefix(source, "consturl://") {
-		source = strings.TrimPrefix(source, "consturl://")
-	}
+	source = strings.TrimPrefix(source, "url://")
+	source = strings.TrimPrefix(source, "consturl://")
 	if parsed, err := url.Parse(source); err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != "" {
 		return source, nil
 	}

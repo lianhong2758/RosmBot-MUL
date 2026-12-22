@@ -66,7 +66,10 @@ func ParseMessageFromString(raw string) (m message.Message) {
 	m = message.Message{}
 	for raw != "" {
 		i := 0
-		for i < len(raw) && !(raw[i] == '[' && i+4 < len(raw) && raw[i:i+4] == "[CQ:") {
+		for i < len(raw) {
+			if i+4 < len(raw) && raw[i:i+4] == "[CQ:" {
+				break
+			}
 			i++
 		}
 
