@@ -2,6 +2,7 @@ package qq
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -43,14 +44,20 @@ type WebsocketPayload struct {
 	T  string          `json:"t,omitempty"`
 }
 
+type attachment struct {
+	URL         string `json:"url"`
+	ContentType string `json:"content_type"`
+}
+
 // guild message
 type RawGuildMessage struct {
-	Author    *User  `json:"author"`
-	ChannelID string `json:"channel_id"`
-	Content   string `json:"content"`
-	GuildID   string `json:"guild_id"`
-	ID        string `json:"id"`
-	Member    struct {
+	Attachments []attachment `json:"attachments"`
+	Author      *User        `json:"author"`
+	ChannelID   string       `json:"channel_id"`
+	Content     string       `json:"content"`
+	GuildID     string       `json:"guild_id"`
+	ID          string       `json:"id"`
+	Member      struct {
 		JoinedAt time.Time `json:"joined_at"`
 		Nick     string    `json:"nick"`
 		Roles    []string  `json:"roles"`
@@ -63,16 +70,22 @@ type RawGuildMessage struct {
 	SeqInChannel string    `json:"seq_in_channel"`
 	Timestamp    time.Time `json:"timestamp"`
 }
+
 type Mention struct {
-	Avatar   string `json:"avatar"`
-	Bot      bool   `json:"bot"`
-	ID       string `json:"id"`
-	Username string `json:"username"`
+	MemberOpenid string `json:"member_openid"`
+	IsYou        bool   `json:"is_you"`
+	Avatar       string `json:"avatar"`
+	Bot          bool   `json:"bot"`
+	ID           string `json:"id"`
+	Username     string `json:"username"`
 }
 
 // 群聊消息
 type RawGroupMessage struct {
-	Author struct {
+	Scene       MessageScene `json:"message_scene"`
+	Attachments []attachment `json:"attachments"`
+	Mentions    []Mention    `json:"mentions"`
+	Author      struct {
 		ID           string `json:"id"`
 		MemberOpenid string `json:"member_openid"`
 	} `json:"author"`
@@ -85,10 +98,35 @@ type RawGroupMessage struct {
 
 // 私聊消息
 type RawPrivateMessage struct {
-	Author struct {
+	Scene       MessageScene `json:"message_scene"`
+	Attachments []attachment `json:"attachments"`
+	Author      struct {
+		ID         string `json:"id"`
 		UserOpenid string `json:"user_openid"`
 	} `json:"author"`
 	Content   string    `json:"content"`
 	ID        string    `json:"id"`
 	Timestamp time.Time `json:"timestamp"`
+}
+
+// 只保留引用需要的索引，忽略 ext 中其他凭据。
+type MessageScene struct {
+	Index string `json:"-"`
+}
+
+func (s *MessageScene) UnmarshalJSON(data []byte) error {
+	var v struct {
+		Ext []string `json:"ext"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	s.Index = ""
+	for _, x := range v.Ext {
+		if id, ok := strings.CutPrefix(x, "msg_idx="); ok {
+			s.Index = id
+			break
+		}
+	}
+	return nil
 }

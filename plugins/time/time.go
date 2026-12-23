@@ -1,6 +1,9 @@
 package time
 
 import (
+	"context"
+	"errors"
+	"sync"
 	"time"
 
 	"github.com/lianhong2758/RosmBot-MUL/adapter"
@@ -12,7 +15,8 @@ import (
 )
 
 var (
-	c          *cron.Cron
+	c          = cron.New()
+	jobsMu     sync.Mutex
 	entryIDMap = map[string]cron.EntryID{}
 )
 
@@ -40,78 +44,108 @@ func init() {
 			"- /删除指令xxx",
 		DataFolder: "time",
 	})
-	en.OnRex(`^/记录在(.*)的指令`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
-		next, stop := ctx.GetNext(rosm.AllMessage, true, rosm.OnlyTheUser(ctx.Being.User.ID))
-		ctx.Send(message.Text("发送想要记录的指令:"))
-		var order string
-		select {
-		case <-time.After(time.Second * 60):
-			ctx.Send(message.Text("时间太久了"))
+	en.OnRex(`^/记录在(.*)的指令$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+		reply, err := ctx.Ask("发送想要记录的指令:", time.Minute)
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				ctx.Send(message.Text("时间太久了"))
+			} else if !errors.Is(err, context.Canceled) {
+				ctx.Send(message.Text("发送提示失败"))
+			}
 			return
-		case ctx2 := <-next:
-			order = ctx2.Being.RawWord
 		}
-		//结束记录
-		stop()
-		// 允许往正在执行的 cron 中添加任务
-		id, err := c.AddFunc(ctx.Being.ResultWord[1], func() {
-			ctx.Being.RawWord = order
-			ctx.RunWord()
-		})
+		order := reply.Text
+		m := &mode{
+			Key:     commandKey(ctx, order, reply.AtList),
+			RoomKey: tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID),
+			Types:   ctx.Card().BotType,
+			Word:    order,
+			Time:    ctx.Arg(1),
+			UserID:  ctx.User.ID,
+			BotID:   ctx.Card().BotID,
+		}
+		jobsMu.Lock()
+		defer jobsMu.Unlock()
+		id, err := c.AddFunc(m.Time, job(*m, ctx.PlatformType))
 		if err != nil {
 			ctx.Send(message.Text("参数不合法,ERROR: ", err))
 			return
 		}
-		entryIDMap[order] = id
-		//开始存储数据库
-		m := &mode{
-			Key:     tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID) + order,
-			String1: tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID),
-			Types:   ctx.Bot.Card().BotType,
-			Word:    order,
-			Time:    ctx.Being.ResultWord[1],
-			UserID:  ctx.Being.User.ID,
-			BotID:   ctx.Bot.Card().BotID,
-		}
 		if err = TimeDB.Insert(m); err != nil {
+			c.Remove(id)
 			ctx.Send(message.Text("ERROR: ", err))
 			return
 		}
+		registerJob(m.Key, id)
 		ctx.Send(message.Text("记录指令成功!"))
 	})
 	en.OnRex(`^/删除指令(.*)`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
 		// 允许往正在执行的 cron 中添加任务
-		if id, ok := entryIDMap[ctx.Being.ResultWord[1]]; ok {
-			if err := TimeDB.Delete(tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID) + ctx.Being.ResultWord[1]); err != nil {
+		jobsMu.Lock()
+		defer jobsMu.Unlock()
+		key := commandKey(ctx, ctx.Arg(1), ctx.AtList)
+		if id, ok := entryIDMap[key]; ok {
+			if err := TimeDB.Delete(key); err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
 			}
 			c.Remove(id)
-			delete(entryIDMap, ctx.Being.ResultWord[1])
+			delete(entryIDMap, key)
 		} else {
 			ctx.Send(message.Text("未找到指令任务!"))
+			return
 		}
 		ctx.Send(message.Text("指令删除成功!"))
 	})
-	initDB(en.DataFolder + "time.db")
-	go cronRun(TimeDB)
+	en.OnStart(func() error {
+		if err := initDB(en.DataFolder + "tasks.db"); err != nil {
+			return err
+		}
+		cronRun(TimeDB)
+		return nil
+	})
+	en.OnClose(func() error {
+		<-c.Stop().Done()
+		if TimeDB.sql == nil {
+			return nil
+		}
+		return TimeDB.sql.Close()
+	})
+}
+
+func job(m mode, platformType string) func() {
+	return func() {
+		ctx := adapter.NewCtxWithPad(m.Types, m.BotID, m.RoomKey)
+		if ctx.Bot == nil || ctx.Card().BotID != m.BotID {
+			logrus.Warn("[time] 找不到定时任务对应的机器人")
+			return
+		}
+		restoreCommand(ctx, m)
+		ctx.User.ID = m.UserID
+		ctx.PlatformType = platformType
+		ctx.RunWord()
+	}
+}
+
+func registerJob(key string, id cron.EntryID) {
+	if prev, ok := entryIDMap[key]; ok {
+		c.Remove(prev)
+	}
+	entryIDMap[key] = id
 }
 
 func cronRun(db *model) {
-	tool.WaitWhile()
-	c = cron.New()
+	jobsMu.Lock()
 	db.Range(func(i int, m *mode) bool {
-		//timeCtx := send.CTXBuild(m.Types, m.BotID, m.String1)
-		timeCtx := adapter.NewCtxWithPad(m.Types, m.BotID, m.String1)
-		timeCtx.Being.RawWord = m.Word
-		timeCtx.Being.User = &rosm.UserData{ID: m.UserID}
-		id, _ := c.AddFunc(m.Time, func() {
-			timeCtx.RunWord()
-		})
-		entryIDMap[m.Word] = id
+		id, err := c.AddFunc(m.Time, job(*m, ""))
+		if err != nil {
+			logrus.Warn(err)
+			return true
+		}
+		registerJob(m.Key, id)
 		return true
 	})
-	// 开始执行
+	jobsMu.Unlock()
 	c.Start()
 	logrus.Info("[time]cron任务开始执行...")
 }

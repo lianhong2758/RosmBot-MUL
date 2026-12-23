@@ -1,35 +1,35 @@
-﻿package chatgpt
+package chatgpt
 
 import (
+	"context"
+	"errors"
+	"hash/fnv"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
-	"github.com/FloatTech/floatbox/file"
 	"github.com/FloatTech/ttl"
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 )
 
-type sessionKey struct {
-	group string
-	user  string
-}
+var cache = ttl.NewCache[rosm.SessionKey, []chatMessage](time.Minute * 15)
 
-var (
-	apiKey = ""
-	cache  = ttl.NewCache[sessionKey, []chatMessage](time.Minute * 15)
-	// preinstall = []chatMessage{{
-	// 	Role:    "system",
-	// 	Content: "", //这里写预设
-	// }}
-)
-var config = struct {
-	Apikey   string
-	ProxyURL string
-	Mode     string
-}{Apikey: "", ProxyURL: "https://api.alioth.center/akasha-whisper/v1/", Mode: "gpt-4o-mini"}
+// 固定数量的锁避免为每个用户永久保留锁对象。
+var sessionLocks [128]sync.Mutex
+
+func lockSession(key rosm.SessionKey) func() {
+	h := fnv.New32a()
+	for _, part := range []string{key.Platform, key.BotID, key.GuildID, key.GroupID, key.UserID} {
+		_, _ = h.Write([]byte(part))
+		_, _ = h.Write([]byte{0})
+	}
+	mu := &sessionLocks[h.Sum32()%uint32(len(sessionLocks))]
+	mu.Lock()
+	return mu.Unlock
+}
 
 func init() {
 	en := rosm.Register(&rosm.PluginData{
@@ -41,35 +41,43 @@ func init() {
 			"- 设置预设 x\n" +
 			"- 查看预设 xx",
 		DataFolder: "chatgpt",
+		SettingsDB: "chatgpt.db",
 		Config:     &config,
 	})
 
-	//预设存储文件夹
-	if file.IsNotExist(en.DataFolder + "preset") {
-		_ = os.MkdirAll(en.DataFolder+"preset", 0755)
-	}
-
-	getPrese := func(presetName string) (prese string, err error) {
-		if presetName == "" {
+	var presets *os.Root
+	en.OnStart(func() error {
+		dir := en.DataFolder + "preset"
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+		var err error
+		presets, err = os.OpenRoot(dir)
+		return err
+	})
+	en.OnClose(func() error {
+		if presets == nil {
+			return CloseMCP()
+		}
+		return errors.Join(presets.Close(), CloseMCP())
+	})
+	getPreset := func(name string) (string, error) {
+		if name == "" {
 			return "", nil
 		}
-		if file.IsExist(en.DataFolder + "preset" + "/" + presetName + ".txt") {
-			contentb, err := os.ReadFile(en.DataFolder + "preset" + "/" + presetName + ".txt")
-			if err != nil {
-				return "", err
-			}
-			return tool.BytesToString(contentb), nil
+		data, err := presets.ReadFile(name + ".txt")
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
 		}
-		return "", nil
+		return string(data), err
 	}
 
 	en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).Handle(func(ctx *rosm.Ctx) {
 		var messages []chatMessage
-		args := ctx.Being.ResultWord[1]
-		key := sessionKey{
-			group: tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID),
-			user:  ctx.Being.User.ID,
-		}
+		args := ctx.AtText(ctx.Arg(1))
+		key := ctx.SessionKey()
+		unlock := lockSession(key)
+		defer unlock()
 		if args == "reset" || args == "重置记忆" {
 			cache.Delete(key)
 			ctx.Send(message.Text("已清除上下文！"))
@@ -77,8 +85,8 @@ func init() {
 		}
 		//未获取到
 		if len(cache.Get(key)) == 0 {
-			presetName, _ := rosm.PluginDB.FindString(en.Name, tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID))
-			prese, err := getPrese(presetName)
+			presetName, _ := rosm.PluginDB.FindString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
+			prese, err := getPreset(presetName)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
@@ -92,40 +100,35 @@ func init() {
 					Content: args,
 				}}
 		} else {
-			messages = append(cache.Get(key), chatMessage{
+			messages = append(append([]chatMessage(nil), cache.Get(key)...), chatMessage{
 				Role:    "user",
 				Content: args,
 			})
 		}
-		resp, err := completions(messages, apiKey, config.Mode)
+		cfg := configSnapshot()
+		turn, cancel := context.WithTimeout(ctx.Context(), time.Duration(cfg.Tools.TurnTimeoutSeconds)*time.Second)
+		defer cancel()
+		result, err := runAgent(turn, ctx, messages, cfg)
 		if err != nil {
 			ctx.Send(message.Text("请求ChatGPT失败: ", err))
 			return
 		}
-		reply := resp.Choices[0].Message
-		reply.Content = strings.TrimSpace(reply.Content)
-		messages = append(messages, reply)
-		cache.Set(key, messages)
-		ctx.Send(message.Reply(), message.Text(reply.Content, "\n本次消耗token: ", resp.Usage.PromptTokens, "+", resp.Usage.CompletionTokens, "=", resp.Usage.TotalTokens))
+		cache.Set(key, result.Messages)
+		ctx.Send(message.Reply(), message.Text(result.Reply, "\n本次消耗token: ", result.Usage.PromptTokens, "+", result.Usage.CompletionTokens, "=", result.Usage.TotalTokens))
 	})
 
-	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
-		apiKey = ctx.Being.ResultWord[1]
-		config.Apikey = apiKey
+	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+		configMu.Lock()
+		config.Apikey = ctx.Arg(1)
 		en.SaveConfig()
+		configMu.Unlock()
 		ctx.Send(message.Text("设置成功"))
 	})
-	en.OnRex(`^(删除|添加)预设\s*(\S+)\s+(.*)$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
-		modename := ctx.Being.ResultWord[2]
-		content := ctx.Being.ResultWord[3]
-		if ctx.Being.ResultWord[1] == "添加" {
-			f, err := os.Create(en.DataFolder + "preset" + "/" + modename + ".txt")
-			if err != nil {
-				ctx.Send(message.Text("ERROR: ", err))
-				return
-			}
-			defer f.Close()
-			_, err = f.WriteString(content)
+	en.OnRex(`^(删除|添加)预设\s*(\S+)\s+(.*)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+		modename := ctx.Arg(2)
+		content := ctx.Arg(3)
+		if ctx.Arg(1) == "添加" {
+			err := presets.WriteFile(modename+".txt", []byte(content), 0600)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
@@ -133,30 +136,35 @@ func init() {
 			ctx.Send(message.Text("添加预设`", modename, "`成功"))
 			return
 		}
-		err := os.Remove(en.DataFolder + "preset" + "/" + modename + ".txt")
+		err := presets.Remove(modename + ".txt")
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return
 		}
 		ctx.Send(message.Text("删除预设`", modename, "`成功"))
 	})
-	en.OnRex(`^设置预设\s*(\S+)`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
-		presetName := ctx.Being.ResultWord[1]
-		contentfile := en.DataFolder + "preset" + "/" + ctx.Being.ResultWord[1] + ".txt"
-		if file.IsExist(contentfile) {
+	en.OnRex(`^设置预设\s*(\S+)`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+		presetName := ctx.Arg(1)
+		if info, err := presets.Stat(presetName + ".txt"); err == nil && info.Mode().IsRegular() {
 			//记录预设名
-			rosm.PluginDB.InsertString(en.Name, tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID), presetName)
+			if err := rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), presetName); err != nil {
+				ctx.Send(message.Text("保存预设失败: ", err))
+				return
+			}
 			ctx.Send(message.Text("设置预设`", presetName, "`成功"))
 		} else {
 			ctx.Send(message.Text("设置预设`", presetName, "`失败: 预设不存在"))
 		}
 	})
-	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
-		_ = rosm.PluginDB.InsertString(en.Name, tool.MergePadString(ctx.Being.GroupID, ctx.Being.GuildID), "")
+	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+		if err := rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), ""); err != nil {
+			ctx.Send(message.Text("保存预设失败: ", err))
+			return
+		}
 		ctx.Send(message.Text(message.Text("删除预设成功")))
 	})
-	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
-		if ctx.Being.ResultWord[1] == "列表" {
+	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+		if ctx.Arg(1) == "列表" {
 			lists := []string{}
 			files, _ := os.ReadDir(en.DataFolder + "preset")
 			for _, file := range files {
@@ -169,11 +177,11 @@ func init() {
 			ctx.Send(message.Text("当前所有预设:\n", strings.Join(lists, "\n")))
 			return
 		}
-		prese, err := getPrese(ctx.Being.ResultWord[1])
+		prese, err := getPreset(ctx.Arg(1))
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return
 		}
-		ctx.Send(message.Text("预设`", ctx.Being.ResultWord[1], "`:\n", prese))
+		ctx.Send(message.Text("预设`", ctx.Arg(1), "`:\n", prese))
 	})
 }

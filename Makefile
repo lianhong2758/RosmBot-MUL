@@ -2,7 +2,10 @@ NAME=RosmBot-MUL
 EXE_NAME=${NAME}exe
 PROTOPATH=server/mys/proto
 KANBANPATH=kanban
-VERSION=1.1.0
+VERSION ?=
+ifneq ($(strip $(VERSION)),)
+VERSION_FLAGS = -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=$(VERSION)"
+endif
 
 build:
 	@echo "build!"
@@ -11,8 +14,8 @@ build:
 	@go mod tidy
 	@go install github.com/tc-hib/go-winres@latest
 	@cd ${KANBANPATH} &&  go-winres make
-	@go build -ldflags=-checklinkname=0
-	@cd ${KANBANPATH} && rm *.syso
+	@go build $(VERSION_FLAGS)
+	@cd ${KANBANPATH} && del *.syso
 	@echo "Done!"
 	
 build_proto:

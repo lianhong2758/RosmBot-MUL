@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RosmBot · 本地测试</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="/">R<span>RosmBot<small>LOCAL PLAYGROUND</small></span></a>
+      <div class="section-label">测试身份</div>
+      <label>用户 ID<input id="user-id" maxlength="40" value="10000" autocomplete="off"></label>
+      <label>昵称<input id="user-name" maxlength="80" value="本地测试用户" autocomplete="off"></label>
+      <label>房间权限<select id="role"><option value="member">普通成员</option><option value="admin">管理员</option><option value="owner">群主</option></select></label>
+      <p class="hint" id="master-info">正在读取机器人信息…</p>
+      <div class="section-label">会话</div>
+      <label>消息类型<select id="scene"><option value="group">群聊</option><option value="private">私聊</option></select></label>
+      <label id="group-label">房间 ID<input id="group-id" maxlength="40" value="local-room" autocomplete="off"></label>
+      <label id="guild-label">上级房间 ID <span class="optional">可选</span><input id="guild-id" maxlength="40" placeholder="留空即可" autocomplete="off"></label>
+      <label class="check"><input id="at-me" type="checkbox" checked>@ 机器人</label>
+      <p class="hint">ID 可用字母、数字、点、下划线和短横线。切换用户可以测试会话隔离与权限。</p>
+      <div class="sidebar-footer"><span class="status-dot"></span>仅本机测试 · 消息保存在内存</div>
+    </aside>
+    <main>
+      <header>
+        <div><div class="eyebrow">ADAPTER / LOCAL</div><h1>消息测试台</h1><p id="conversation">local-room</p></div>
+        <div class="header-actions"><span id="connection" class="connection">连接中</span><button id="clear" class="secondary" type="button">清空显示</button></div>
+      </header>
+      <div class="toolbar">
+        <span>快速测试</span>
+        <button type="button" data-prompt="复读你好，RosmBot">复读</button>
+        <button type="button" data-prompt="/用法 chatgpt">插件状态</button>
+        <button type="button" data-prompt="// 你好">ChatGPT</button>
+        <button type="button" data-prompt="//reset">重置 AI 记忆</button>
+        <label class="check all-rooms"><input id="all-rooms" type="checkbox">显示全部房间</label>
+      </div>
+      <section id="messages" class="messages" aria-label="消息记录" aria-live="polite"></section>
+      <form id="composer" class="composer">
+        <div id="reply-bar" class="reply-bar" hidden><span id="reply-text"></span><button id="cancel-reply" type="button" aria-label="取消回复">×</button></div>
+        <div id="attachment" class="attachment" hidden><img id="attachment-preview" alt="待发送图片"><span id="attachment-name"></span><button id="remove-image" type="button" aria-label="移除图片">×</button></div>
+        <label class="sr-only" for="text">消息内容</label>
+        <textarea id="text" rows="1" maxlength="20000" placeholder="输入消息或插件指令…"></textarea>
+        <div class="composer-bottom"><div><label class="upload" for="image-file">＋ 添加图片</label><input id="image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden><span class="keyboard">Enter 发送 · Shift+Enter 换行</span></div><button id="send" class="primary" type="submit">发送消息 <span>↗</span></button></div>
+        <p id="error" class="error" role="alert" hidden></p>
+      </form>
+    </main>
+  </div>
+  <dialog id="viewer" aria-label="查看大图">
+    <div class="viewer-tools">
+      <button type="button" id="smaller" aria-label="缩小">−</button>
+      <button type="button" id="fit" title="适应窗口">适应窗口</button>
+      <button type="button" id="larger" aria-label="放大">＋</button>
+      <button type="button" id="close-viewer" aria-label="关闭" autofocus>×</button>
+    </div>
+    <div id="canvas"><img id="full-image" alt="消息大图"></div>
+  </dialog>
+</body>
+</html>

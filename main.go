@@ -1,44 +1,61 @@
 package main
 
 import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
+
 	//必须的依赖
-	_ "github.com/lianhong2758/RosmBot-MUL/kanban"
+	"github.com/lianhong2758/RosmBot-MUL/kanban"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
+	"github.com/sirupsen/logrus"
 
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 	//Bot注册
-	//_"github.com/lianhong2758/RosmBot-MUL/adapter/mys/init"
-	//_ "github.com/lianhong2758/RosmBot-MUL/adapter/qq/init"
+
+	"github.com/lianhong2758/RosmBot-MUL/adapter/local"
+	"github.com/lianhong2758/RosmBot-MUL/adapter/qq"
 	//"github.com/lianhong2758/RosmBot-MUL/adapter/ob11"
-	_ "github.com/lianhong2758/RosmBot-MUL/adapter/ob11/init"
+	//"github.com/lianhong2758/RosmBot-MUL/adapter/qq"
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 	//插件注册
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/chatgpt"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/fhl"
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/dish"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/gscore"
+	_ "github.com/lianhong2758/RosmBot-MUL/plugins/echo"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/lc"
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/liuyao"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/onplugin"
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/phi"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/pixiv"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/score"
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/tarot"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/test"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/time"
-	//_ "github.com/lianhong2758/RosmBot-MUL/plugins/wife"
-	_ "github.com/lianhong2758/RosmBot-MUL/plugins/yujn"
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 )
 
 func main() {
-	rosm.RosmInit()
-	//下面两行用于同平台多bot构建,不需要可以忽略
-	// var runner rosm.Boter = ob11.NewConfig("config/ob11.json")
-	// go runner.Run()
-
-	//阻塞主进程
-	rosm.Listen()
+	kanban.Init()
+	shutdown, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	app := rosm.Default
+	app.ConfigPath = "config/rosm.json"
+	// 可按需启用其他适配器。
+	// ob, err := ob11.NewConfig("ob11.json")
+	// if err != nil { logrus.Fatal(err) }
+	// if err := app.Use(ob); err != nil { logrus.Fatal(err) }
+	q, err := qq.LoadConfig("qq.json")
+	if err != nil {
+		logrus.Fatal(err)
+	}
+	if err := app.Use(q); err != nil {
+		logrus.Fatal(err)
+	}
+	localBot, err := local.NewConfig("local.json")
+	if err != nil {
+		logrus.Fatal(err)
+	}
+	if err := app.Use(localBot); err != nil {
+		logrus.Fatal(err)
+	}
+	if err := app.Run(shutdown); err != nil {
+		logrus.Fatal(err)
+	}
 }

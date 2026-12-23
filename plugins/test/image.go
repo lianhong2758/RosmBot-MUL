@@ -28,7 +28,7 @@ func init() {
 	en.OnWord("随机壁纸", "兽耳", "星空", "白毛", "我要涩涩", "涩涩达咩", "白丝", "黑丝", "丝袜", "盲盒", "开盲盒").
 		Handle(func(ctx *rosm.Ctx) {
 			var url string
-			switch ctx.Being.RawWord[1:] {
+			switch ctx.Text[1:] {
 			case "兽耳":
 				url = shouer
 			case "随机壁纸":

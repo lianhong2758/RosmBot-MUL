@@ -1,12 +1,10 @@
 package ob11
 
-// APICaller is the interface of CallApi
+// APICaller 保留旧的底层调用接口。新代码优先使用带上下文的 Call。
 type APICaller interface {
-	CallApi(request APIRequest) (APIResponse, error)
+	CallApi(APIRequest) (APIResponse, error)
 }
 
-// Driver 与OneBot通信的驱动，使用driver.DefaultWebSocketDriver
 type Driver interface {
-	Connect(*Config)
-	Listen(*Config)
+	start(*Service) (func() error, error)
 }

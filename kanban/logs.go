@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	p "path"
+	"path/filepath"
 
-	"github.com/FloatTech/floatbox/file"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -57,8 +56,9 @@ func (m ColorNotFormatter) Format(entry *log.Entry) ([]byte, error) {
 }
 
 func SetLogWithNewFile(path string) {
-	if dir := p.Dir(path); file.IsNotExist(dir) {
-		_ = os.MkdirAll(dir, 0755)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		log.Errorln("[log]创建日志目录失败", err)
+		return
 	}
 	file, err := os.Create(path)
 	if err != nil {

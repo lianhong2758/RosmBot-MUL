@@ -1,19 +1,18 @@
 package qq
 
 import (
-	"sync"
+	"errors"
+	"slices"
 
-	"github.com/RomiChan/websocket"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	log "github.com/sirupsen/logrus"
 )
-
 
 type Token struct {
 	AppId     string `json:"AppId"`
 	AppSecret string `json:"AppSecret"`
 	Token     string `json:"Token"`
 }
+
 type Config struct {
 	*rosm.BotCard
 	BotToken   Token    `json:"token"`
@@ -21,15 +20,6 @@ type Config struct {
 	IntentsNum []uint32 `json:"intents"`     //按照类型填写接收事件
 	ShardIndex uint16   `json:"shard_index"` //分片序号
 
-	access    string
-	shard     [2]byte         // shard 分片
-	gateway   string          // gateway 获得的网关
-	seq       uint32          // seq 最新的 s
-	heartbeat uint32          // heartbeat 心跳周期, 单位毫秒
-	mu        sync.Mutex      // 写锁
-	conn      *websocket.Conn // conn 目前的 wss 连接
-	hbonce    sync.Once       // hbonce 保证仅执行一次 heartbeat
-	Ready     EventReady      `json:"-"`
 }
 
 // 下发的bot配置
@@ -52,28 +42,44 @@ type User struct {
 	UnionUserAccount string `json:"union_user_account"`
 }
 
-func (c *Config) Card() *rosm.BotCard {
+func (c *Bot) Card() *rosm.BotCard {
 	return c.BotCard
 }
-func (c *Config) GetReady() EventReady {
-	return c.Ready
+
+func LoadConfig(path string) (*Service, error) {
+	c := &Config{BotCard: &rosm.BotCard{MUL: rosm.MUL{BotType: "QQ官方bot"}}, IntentsNum: []uint32{0, 1, 12, 30, 25}}
+	if err := rosm.LoadBotConfig(path, c); err != nil {
+		return nil, err
+	}
+	if c.BotToken.AppId == "" || c.BotToken.AppSecret == "" {
+		return nil, errors.New("qq: 请配置 token.AppId 和 token.AppSecret，固定 Token 已停用")
+	}
+	return New(*c)
 }
 
-func NewConfig(path string) (c *Config) {
-	c = &Config{
-		BotCard: &rosm.BotCard{
-			MUL: rosm.MUL{
-				BotType: "QQ官方bot",
-				BotID:   "123456",
-			},
-			Master: []string{"123456"},
-		},
-		IntentsNum: []uint32{0, 1, 12, 30, 25},
-		ShardIndex: 0,
-	}
-	rosm.LoadBotConfig(path, c)
-	if c.BotToken.AppId == "" || c.BotToken.Token == "" {
-		log.Fatalln("[qq]未设置bot信息")
+// NewConfig 保留原有入口，加载错误由 Start 返回。
+func NewConfig(path string) *Service {
+	c, err := LoadConfig(path)
+	if err != nil {
+		return &Service{Bot: &Bot{}, loadErr: err}
 	}
 	return c
+}
+
+func New(cfg Config) (*Service, error) {
+	if cfg.BotCard == nil || cfg.BotToken.AppId == "" || cfg.BotToken.AppSecret == "" {
+		return nil, errors.New("qq: missing BotCard, AppId or AppSecret")
+	}
+	card := *cfg.BotCard
+	card.Master = slices.Clone(card.Master)
+	card.BotID = cfg.BotToken.AppId
+	cfg.BotCard = &card
+	cfg.IntentsNum = slices.Clone(cfg.IntentsNum)
+	for _, v := range cfg.IntentsNum {
+		if v >= 32 {
+			return nil, errors.New("qq: invalid intent")
+		}
+		cfg.Intents |= 1 << v
+	}
+	return &Service{Bot: &Bot{Config: cfg}}, nil
 }

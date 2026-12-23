@@ -2,44 +2,37 @@ package rosm
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 
-	"github.com/FloatTech/floatbox/file"
 	"github.com/lianhong2758/RosmBot-MUL/kanban"
 	"github.com/sirupsen/logrus"
 )
 
-// 插件的config
+// LoadConfig 按传入路径读取配置，首次使用时创建目录并写入默认值。
 func LoadConfig(path string, v any) error {
-	if file.IsNotExist(path) {
-		//new
-		data, err := json.MarshalIndent(v, "", "  ") //json.Marshal(v)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(path, data, 0666)
-	}
 	data, err := os.ReadFile(path)
-	if err != nil {
+	if err == nil {
+		return json.Unmarshal(data, v)
+	}
+	if !os.IsNotExist(err) {
 		return err
 	}
-	return json.Unmarshal(data, v)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return CreateConfig(path, v)
 }
 
 // 覆盖型创建插件config
 func CreateConfig(path string, v any) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(data)
-	return err
+	return os.WriteFile(path, data, 0666)
 }
 
 // 保存插件的config
@@ -49,24 +42,7 @@ func (p *PluginData) SaveConfig() {
 
 // adapter config 路径./config
 func LoadBotConfig(name string, v any) error {
-	if file.IsNotExist("config/" + name) {
-		//new
-		data, err := json.MarshalIndent(v, "", "  ")
-		if err != nil {
-			return err
-		}
-		if file.IsNotExist("config") {
-			if err = os.MkdirAll("config", os.ModePerm); err != nil {
-				return err
-			}
-		}
-		return os.WriteFile("config/"+name, data, 0666)
-	}
-	data, err := os.ReadFile("config/" + name)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(data, v)
+	return LoadConfig(filepath.Join("config", name), v)
 }
 
 func GetRosmConfig() *RosmConfig {
@@ -74,29 +50,45 @@ func GetRosmConfig() *RosmConfig {
 }
 
 var config = &RosmConfig{
-	LogLevel:   logrus.InfoLevel,
-	ApiTimeout: 30,
-	BotName:    []string{"雪儿", "梦雪"},
-	CmdStar:    []string{"/", ""},
+	LogLevel:          logrus.InfoLevel,
+	LogReceive:        true,
+	LogSend:           true,
+	LogMessageContent: true,
+	LogMaxLength:      200,
+	ApiTimeout:        30,
+	BotName:           []string{"雪儿", "梦雪"},
+	CmdStar:           []string{"/", ""},
 }
 
-func init() {
-	LoadBotConfig("rosm.json", config)
+func loadFrameworkConfig(path string) error {
+	if path != "" {
+		if err := LoadConfig(path, config); err != nil {
+			return fmt.Errorf("rosm: load %s: %w", path, err)
+		}
+	}
 	if kanban.GetArgIsDebug() {
 		logrus.SetLevel(logrus.DebugLevel)
 		logrus.Debug("IN DEBUG MODE")
 	} else {
 		logrus.SetLevel(config.LogLevel)
 	}
+	return nil
 }
 
 type RosmConfig struct {
-	LogLevel   logrus.Level
-	ApiTimeout int      //s
-	BotName    []string //botName
-	CmdStar    []string //命令的起始标记
+	LogLevel          logrus.Level
+	LogReceive        bool
+	LogSend           bool
+	LogMessageContent bool
+	LogMaxLength      int
+	ApiTimeout        int      //s
+	BotName           []string //botName
+	CmdStar           []string //命令的起始标记
 }
 
 func GetRandBotName() string {
+	if len(config.BotName) == 0 {
+		return "机器人"
+	}
 	return config.BotName[rand.IntN(len(config.BotName))]
 }
