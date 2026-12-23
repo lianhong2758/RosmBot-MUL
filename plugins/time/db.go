@@ -30,16 +30,6 @@ func (db *model) open(path string) error {
 		conn.Close()
 		return err
 	}
-	// 旧版本使用 String1 保存房间标识。
-	var legacy bool
-	err = conn.QueryRow("SELECT EXISTS (SELECT 1 FROM pragma_table_info('time') WHERE name = 'String1')").Scan(&legacy)
-	if err == nil && legacy {
-		_, err = conn.Exec("ALTER TABLE time RENAME COLUMN String1 TO RoomKey")
-	}
-	if err != nil {
-		conn.Close()
-		return err
-	}
 	db.sql = conn
 	return nil
 }

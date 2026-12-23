@@ -98,7 +98,7 @@ func init() {
 		ctx.Send(message.Text("指令删除成功!"))
 	})
 	en.OnStart(func() error {
-		if err := initDB(en.DataFolder + "time.db"); err != nil {
+		if err := initDB(en.DataFolder + "tasks.db"); err != nil {
 			return err
 		}
 		cronRun(TimeDB)

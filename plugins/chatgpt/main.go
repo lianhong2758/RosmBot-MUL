@@ -2,6 +2,7 @@ package chatgpt
 
 import (
 	"context"
+	"errors"
 	"hash/fnv"
 	"os"
 	"strings"
@@ -40,23 +41,35 @@ func init() {
 			"- 设置预设 x\n" +
 			"- 查看预设 xx",
 		DataFolder: "chatgpt",
+		SettingsDB: "chatgpt.db",
 		Config:     &config,
 	})
 
-	en.OnStart(func() error { return os.MkdirAll(en.DataFolder+"preset", 0755) })
-	en.OnClose(CloseMCP)
-	getPrese := func(presetName string) (prese string, err error) {
-		if presetName == "" {
+	var presets *os.Root
+	en.OnStart(func() error {
+		dir := en.DataFolder + "preset"
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+		var err error
+		presets, err = os.OpenRoot(dir)
+		return err
+	})
+	en.OnClose(func() error {
+		if presets == nil {
+			return CloseMCP()
+		}
+		return errors.Join(presets.Close(), CloseMCP())
+	})
+	getPreset := func(name string) (string, error) {
+		if name == "" {
 			return "", nil
 		}
-		if tool.PathExists(en.DataFolder + "preset" + "/" + presetName + ".txt") {
-			contentb, err := os.ReadFile(en.DataFolder + "preset" + "/" + presetName + ".txt")
-			if err != nil {
-				return "", err
-			}
-			return string(contentb), nil
+		data, err := presets.ReadFile(name + ".txt")
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
 		}
-		return "", nil
+		return string(data), err
 	}
 
 	en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).Handle(func(ctx *rosm.Ctx) {
@@ -73,7 +86,7 @@ func init() {
 		//未获取到
 		if len(cache.Get(key)) == 0 {
 			presetName, _ := rosm.PluginDB.FindString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
-			prese, err := getPrese(presetName)
+			prese, err := getPreset(presetName)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
@@ -115,13 +128,7 @@ func init() {
 		modename := ctx.Arg(2)
 		content := ctx.Arg(3)
 		if ctx.Arg(1) == "添加" {
-			f, err := os.Create(en.DataFolder + "preset" + "/" + modename + ".txt")
-			if err != nil {
-				ctx.Send(message.Text("ERROR: ", err))
-				return
-			}
-			defer f.Close()
-			_, err = f.WriteString(content)
+			err := presets.WriteFile(modename+".txt", []byte(content), 0600)
 			if err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
@@ -129,7 +136,7 @@ func init() {
 			ctx.Send(message.Text("添加预设`", modename, "`成功"))
 			return
 		}
-		err := os.Remove(en.DataFolder + "preset" + "/" + modename + ".txt")
+		err := presets.Remove(modename + ".txt")
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return
@@ -138,17 +145,22 @@ func init() {
 	})
 	en.OnRex(`^设置预设\s*(\S+)`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		presetName := ctx.Arg(1)
-		contentfile := en.DataFolder + "preset" + "/" + ctx.Arg(1) + ".txt"
-		if tool.PathExists(contentfile) {
+		if info, err := presets.Stat(presetName + ".txt"); err == nil && info.Mode().IsRegular() {
 			//记录预设名
-			rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), presetName)
+			if err := rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), presetName); err != nil {
+				ctx.Send(message.Text("保存预设失败: ", err))
+				return
+			}
 			ctx.Send(message.Text("设置预设`", presetName, "`成功"))
 		} else {
 			ctx.Send(message.Text("设置预设`", presetName, "`失败: 预设不存在"))
 		}
 	})
 	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
-		_ = rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), "")
+		if err := rosm.PluginDB.InsertString(en.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), ""); err != nil {
+			ctx.Send(message.Text("保存预设失败: ", err))
+			return
+		}
 		ctx.Send(message.Text(message.Text("删除预设成功")))
 	})
 	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
@@ -165,7 +177,7 @@ func init() {
 			ctx.Send(message.Text("当前所有预设:\n", strings.Join(lists, "\n")))
 			return
 		}
-		prese, err := getPrese(ctx.Arg(1))
+		prese, err := getPreset(ctx.Arg(1))
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
 			return

@@ -80,7 +80,7 @@ func (e *Engine) init() error {
 	if err := e.Registry.build(config.CmdStar); err != nil {
 		return err
 	}
-	if err := e.db.open(e.Registry.plugins[boten.Name].DataFolder+"regulate.db", e.Registry); err != nil {
+	if err := e.db.open(e.Registry.plugins[boten.Name].DataFolder+"settings.db", e.Registry); err != nil {
 		return err
 	}
 	e.initialized = true
@@ -145,7 +145,7 @@ func (e *Engine) close() error {
 		}
 	}
 	if e.initialized {
-		err = errors.Join(err, e.db.sql.Close())
+		err = errors.Join(err, e.db.close())
 	}
 	return err
 }

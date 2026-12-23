@@ -2,7 +2,9 @@ package rosm
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/tool"
@@ -18,45 +20,57 @@ func (db *model) open(path string, r *Registry) error {
 		return err
 	}
 	conn.SetMaxOpenConns(1)
-	if err := initPluginTables(conn, r); err != nil {
-		conn.Close()
-		return err
-	}
 	db.sql = conn
+	db.private = make(map[string]*sql.DB)
+	for _, p := range r.ordered {
+		if err := db.createTable(p); err != nil {
+			db.close()
+			return fmt.Errorf("rosm: create %s: %w", p.Name, err)
+		}
+	}
 	return nil
 }
 
-// 在同一事务内迁移已注册插件的表，避免中途失败留下混合列名。
-func initPluginTables(conn *sql.DB, r *Registry) error {
-	tx, err := conn.Begin()
-	if err != nil {
-		return err
+func (db *model) createTable(p *PluginData) error {
+	conn := db.sql
+	if p.SettingsDB != "" {
+		if !filepath.IsLocal(p.SettingsDB) {
+			return fmt.Errorf("invalid settings path %q", p.SettingsDB)
+		}
+		var err error
+		conn, err = sql.Open("sqlite", filepath.Join(p.DataFolder, p.SettingsDB))
+		if err != nil {
+			return err
+		}
+		conn.SetMaxOpenConns(1)
+		db.private[p.Name] = conn
 	}
-	defer tx.Rollback()
-	for _, p := range r.ordered {
-		table := pluginTable(p.Name)
-		if _, err := tx.Exec("CREATE TABLE IF NOT EXISTS " + table + " (RoomKey TEXT PRIMARY KEY, Disabled BOOLEAN, TextValue TEXT, IntValue INTEGER)"); err != nil {
-			return fmt.Errorf("rosm: create %s: %w", p.Name, err)
-		}
-		var legacy bool
-		if err := tx.QueryRow("SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = 'RoomID')", p.Name).Scan(&legacy); err != nil {
-			return fmt.Errorf("rosm: inspect %s: %w", p.Name, err)
-		}
-		if legacy {
-			for _, rename := range []string{"RoomID TO RoomKey", "Off TO Disabled", "String TO TextValue", "Int TO IntValue"} {
-				if _, err := tx.Exec("ALTER TABLE " + table + " RENAME COLUMN " + rename); err != nil {
-					return fmt.Errorf("rosm: migrate %s: %w", p.Name, err)
-				}
-			}
-		}
+	_, err := conn.Exec("CREATE TABLE IF NOT EXISTS " + pluginTable(p.Name) + " (RoomKey TEXT PRIMARY KEY, Disabled BOOLEAN NOT NULL DEFAULT 0, TextValue TEXT NOT NULL DEFAULT '', IntValue INTEGER NOT NULL DEFAULT 0)")
+	return err
+}
+
+func (db *model) close() error {
+	err := db.sql.Close()
+	for _, conn := range db.private {
+		err = errors.Join(err, conn.Close())
 	}
-	return tx.Commit()
+	return err
+}
+
+func (db *model) connection(plugin string) *sql.DB {
+	if conn := db.private[plugin]; conn != nil {
+		return conn
+	}
+	return db.sql
 }
 
 func pluginTable(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 func newModel() *model               { return &model{} }
 
-type model struct{ sql *sql.DB }
+type model struct {
+	sql     *sql.DB
+	private map[string]*sql.DB
+}
 
 // 每个房间的插件开关和可选文本、整数配置。
 type mode struct {
@@ -66,25 +80,23 @@ type mode struct {
 	IntValue  int
 }
 
-// 旧表没有默认值，首次写入时补齐所有字段，已有记录只更新指定列。
-func (db *model) upsert(plugin string, m mode, column string) error {
-	_, err := db.sql.Exec(`INSERT INTO `+pluginTable(plugin)+` (RoomKey, Disabled, TextValue, IntValue)
-VALUES (?, ?, ?, ?) ON CONFLICT(RoomKey) DO UPDATE SET `+column+" = excluded."+column, m.RoomKey, m.Disabled, m.TextValue, m.IntValue)
+func (db *model) upsert(plugin, room, column string, value any) error {
+	_, err := db.connection(plugin).Exec("INSERT INTO "+pluginTable(plugin)+" (RoomKey, "+column+") VALUES (?, ?) ON CONFLICT(RoomKey) DO UPDATE SET "+column+" = excluded."+column, room, value)
 	return err
 }
 
 func (db *model) Delete(plugin, room string) error {
-	_, err := db.sql.Exec("DELETE FROM "+pluginTable(plugin)+" WHERE RoomKey = ?", room)
+	_, err := db.connection(plugin).Exec("DELETE FROM "+pluginTable(plugin)+" WHERE RoomKey = ?", room)
 	return err
 }
 
 func (db *model) Find(plugin, room string) (m mode, err error) {
-	err = db.sql.QueryRow("SELECT RoomKey, Disabled, TextValue, IntValue FROM "+pluginTable(plugin)+" WHERE RoomKey = ?", room).Scan(&m.RoomKey, &m.Disabled, &m.TextValue, &m.IntValue)
+	err = db.connection(plugin).QueryRow("SELECT RoomKey, Disabled, TextValue, IntValue FROM "+pluginTable(plugin)+" WHERE RoomKey = ?", room).Scan(&m.RoomKey, &m.Disabled, &m.TextValue, &m.IntValue)
 	return
 }
 
 func (db *model) InsertOff(plugin, room string, v bool) error {
-	return db.upsert(plugin, mode{RoomKey: room, Disabled: v}, "Disabled")
+	return db.upsert(plugin, room, "Disabled", v)
 }
 
 func (db *model) FindOff(plugin, room string) (bool, error) {
@@ -93,7 +105,7 @@ func (db *model) FindOff(plugin, room string) (bool, error) {
 }
 
 func (db *model) InsertString(plugin, room string, v string) error {
-	return db.upsert(plugin, mode{RoomKey: room, TextValue: v}, "TextValue")
+	return db.upsert(plugin, room, "TextValue", v)
 }
 
 func (db *model) FindString(plugin, room string) (string, error) {
@@ -102,7 +114,7 @@ func (db *model) FindString(plugin, room string) (string, error) {
 }
 
 func (db *model) InsertInt(plugin, room string, v int) error {
-	return db.upsert(plugin, mode{RoomKey: room, IntValue: v}, "IntValue")
+	return db.upsert(plugin, room, "IntValue", v)
 }
 
 func (db *model) FindInt(plugin, room string) (int, error) {

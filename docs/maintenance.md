@@ -38,9 +38,9 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 | `config/local.json` | `address` 只允许回环 IP。端口占用时修改端口并重启 |
 | `config/qq.json` | 配置 AppId、AppSecret、订阅位和主人 ID。缺少凭证时入口会提前返回 |
 | `config/ob11.json` | 仅在启用 OB11 后加载。检查连接方向、地址和 Token |
-| `data/regulate/regulate.db` | 插件开关和房间数据，按插件名建表。修改插件名之前先规划旧表迁移 |
-| `data/time/time.db` | 定时任务及命令数据。维护房间键时保留既有 80 字节键的读取能力 |
-| `data/chatgpt/` | 对话插件配置和 `preset/` 预设。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
+| `data/regulate/settings.db` | 共享插件开关和房间数据，按插件名建表。 |
+| `data/time/tasks.db` | 定时任务及命令数据。维护房间键时保留既有 80 字节键的读取能力 |
+| `data/chatgpt/` | `config.json` 保存模型、密钥和工具配置，`preset/` 保存预设，`chatgpt.db` 保存房间开关和预设选择。聊天上下文仅在内存中缓存 15 分钟。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
 
 更新前先停止进程，备份当前二进制、`config/` 和 `data/`。同时备份自定义的框架配置文件。升级后先检查日志和插件开关，再检查定时任务。需要回滚时先停机，再恢复对应版本的程序和数据。不要提交密钥、真实聊天日志、用户标识或数据库。共享日志前可将 `LogMessageContent` 设为 `false`，并另行遮盖账号信息。
 

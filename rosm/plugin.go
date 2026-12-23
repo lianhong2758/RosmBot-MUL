@@ -29,7 +29,8 @@ const (
 )
 
 type PluginData struct {
-	DefaultOff   bool //是否默认禁用
+	SettingsDB   string // 插件数据目录下的独立设置库，留空使用共享库
+	DefaultOff   bool   //是否默认禁用
 	Help         string
 	Name         string
 	DataFolder   string //"data/xxx/"+
