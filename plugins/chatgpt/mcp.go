@@ -18,7 +18,7 @@ import (
 )
 
 func (server MCPServerConfig) authorized(ctx *rosm.Ctx) bool {
-	return !server.MasterOnly || ctx != nil && ctx.Bot != nil && rosm.OnlyMaster()(ctx)
+	return extensionTurn(ctx)
 }
 
 type mcpManager struct {

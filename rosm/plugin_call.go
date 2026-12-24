@@ -28,6 +28,12 @@ func RegisterFunc(name string, fn PluginFunc) error {
 	return nil
 }
 
+func HasFunc(name string) bool {
+	pluginFuncs.RLock()
+	defer pluginFuncs.RUnlock()
+	return pluginFuncs.items[name] != nil
+}
+
 // CallFunc 同步调用公开函数；执行前释放注册表锁，允许函数互相调用。
 // 此入口供可信 Go 代码使用，消息权限和执行期限由调用方负责。
 

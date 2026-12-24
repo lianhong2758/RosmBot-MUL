@@ -47,10 +47,10 @@ flowchart TD
 适配器把平台事件转换成 `rosm.Event`，通过 `rosm.NewCtx` 创建上下文并调用 `Dispatch()`。普通消息依次经过以下阶段。
 
 ```text
-Next 会话等待 → OnAllMessage → OnMessage → OnWord → OnRex → OnSurplusMessage
+Next 会话等待 → OnAllMessage → OnMessage → OnWord → OnCommand → OnRex → OnSurplusMessage
 ```
 
-规则不通过时继续查找。处理器成功执行且开启阻断时立即结束。普通消息、精确词或正则处理器任一成功执行后，跳过兜底阶段。通知和请求按各自的事件类型分发。细节见 [调度器](rosm/dispatcher.go)。
+规则不通过时继续查找。处理器成功执行且开启阻断时立即结束。普通消息、精确词、指令或正则处理器任一成功执行后，跳过兜底阶段。通知和请求按各自的事件类型分发。细节见 [调度器](rosm/dispatcher.go)。
 
 ## 添加一个插件
 
@@ -65,8 +65,8 @@ import (
 )
 
 func init() {
-    p := rosm.Register(&rosm.PluginData{Name: "问候", Help: "- 你好"})
-    p.OnWord("你好").Handle(func(ctx *rosm.Ctx) {
+    p := rosm.Register(rosm.Plugin{Name: "问候", Description: "日常问候"})
+    p.OnWord("你好").Description("向机器人打招呼").Handle(func(ctx *rosm.Ctx) {
         ctx.Send(message.Text("你好！"))
     })
 }

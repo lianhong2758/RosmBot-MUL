@@ -28,46 +28,51 @@ const (
 	SurplusMessage = "surplus"
 )
 
-type PluginData struct {
-	SettingsDB   string // 插件数据目录下的独立设置库，留空使用共享库
-	DefaultOff   bool   //是否默认禁用
-	Help         string
-	Name         string
-	DataFolder   string //"data/xxx/"+
-	Config       any
-	Matchers     []*Matcher
+type Plugin struct {
+	Description string
+	SettingsDB  string // 插件数据目录下的独立设置库，留空使用共享库
+	DefaultOff  bool   //是否默认禁用
+	Help        string
+	Name        string
+	DataFolder  string //"data/xxx/"+
+	Config      any
+}
+
+type PluginNode struct {
+	meta         Plugin
+	matchers     []*Matcher
 	registry     *Registry
 	start, close func() error
 	bypass       bool
 }
 
-// 创建插件对象信息
-func NewRegist(name, help, dataFolder string, DefaultOff bool, config any) *PluginData {
-	return &PluginData{Name: name, Help: help, DataFolder: dataFolder, Config: config, DefaultOff: DefaultOff}
-}
+func (p *PluginNode) Name() string        { return p.meta.Name }
+func (p *PluginNode) Folder() string      { return p.meta.DataFolder }
+func (p *PluginNode) Description() string { return p.meta.Description }
+func (p *PluginNode) Help() string        { return p.meta.Help }
 
 // 元事件
-func (p *PluginData) OnMetaEvent() *Matcher {
+func (p *PluginNode) OnMetaEvent() *Matcher {
 	return p.On("meta_event")
 }
 
 // message
-func (p *PluginData) OnMessage() *Matcher {
-	return p.On("message").SetBlock(true)
+func (p *PluginNode) OnMessage() *Matcher {
+	return p.On("message").Block(true)
 }
 
 // notice
-func (p *PluginData) OnNotice() *Matcher {
+func (p *PluginNode) OnNotice() *Matcher {
 	return p.On("notice")
 }
 
 // request
-func (p *PluginData) OnRequest() *Matcher {
+func (p *PluginNode) OnRequest() *Matcher {
 	return p.On("request")
 }
 
 // on 注册一个基础事件响应器，可自定义类型
-func (p *PluginData) On(types string) *Matcher {
+func (p *PluginNode) On(types string) *Matcher {
 	m := &Matcher{
 		types:    types,
 		block:    false,
@@ -76,58 +81,44 @@ func (p *PluginData) On(types string) *Matcher {
 		PluginNode: p,
 	}
 	p.registry.add(m)
-	p.Matchers = append(p.Matchers, m)
+	p.matchers = append(p.matchers, m)
 	return m
 }
 
 // 注册一个消息事件响应器，匹配word消息
-func (p *PluginData) OnWord(words ...string) *Matcher {
+func (p *PluginNode) OnWord(words ...string) *Matcher {
 	m := p.OnMessage()
 	m.kind = MatcherWord
-	m.words = append([]string(nil), words...)
+	m.info.Names = append([]string(nil), words...)
 	return m
 }
 
 // 注册一个消息事件响应器，匹配rex消息
-func (p *PluginData) OnRex(rex string) *Matcher {
-	m := p.OnMessage().SetRule(RexRule(rex))
+func (p *PluginNode) OnRex(rex string) *Matcher {
+	m := p.OnMessage()
+	m.rules = append(m.rules, RexRule(rex))
 	m.kind = MatcherRegexp
 	return m
 }
 
-// 注册一个消息事件响应器，匹配rex消息
-func (p *PluginData) OnNoticeWithType(types ...string) *Matcher {
+// OnNoticeWithType 只接收指定类型的通知。
+func (p *PluginNode) OnNoticeWithType(types ...string) *Matcher {
 	m := p.OnNotice().SetRule(NoticeRule(types...))
 	return m
 }
 
 // 框架独特的事件,匹配所有消息,但不阻断
-func (p *PluginData) OnAllMessage() *Matcher {
-	m := p.On("all").SetBlock(false)
+func (p *PluginNode) OnAllMessage() *Matcher {
+	m := p.On("all").Block(false)
 	return m
 }
 
 // 框架独特的事件,匹配没有插件匹配的消息,类似最低优先级,不阻断
-func (p *PluginData) OnSurplusMessage() *Matcher {
-	m := p.On("surplus").SetBlock(false)
+func (p *PluginNode) OnSurplusMessage() *Matcher {
+	m := p.On("surplus").Block(false)
 	return m
 }
 
-// "data/xxx/"+
-func (p *PluginData) GetFolder() string {
-	return p.DataFolder
-}
-
-func GetBotIsOnInThis() func(*Ctx) bool {
-	return func(ctx *Ctx) bool {
-		return ctx.on
-	}
-}
-
-func (p *PluginData) GetConfig() any {
-	return p.Config
-}
-
-func DeleteOffRule(p *PluginData)             { p.bypass = true }
-func (p *PluginData) OnStart(fn func() error) { p.start = fn }
-func (p *PluginData) OnClose(fn func() error) { p.close = fn }
+func DeleteOffRule(p *PluginNode)             { p.bypass = true }
+func (p *PluginNode) OnStart(fn func() error) { p.start = fn }
+func (p *PluginNode) OnClose(fn func() error) { p.close = fn }

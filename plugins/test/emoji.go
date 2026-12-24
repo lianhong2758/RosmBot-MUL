@@ -13,10 +13,11 @@ import (
 const bed = "https://www.gstatic.com/android/keyboard/emojikitchen/%d/u%x/u%x_u%x.png"
 
 func init() {
-	rosm.Register(&rosm.PluginData{
-		Name: "emoji",
-		Help: "- [emoji][emoji]",
-	}).OnAllMessage().SetBlock(true).SetRule(func(ctx *rosm.Ctx) bool {
+	rosm.Register(rosm.Plugin{
+		Name:        "emoji",
+		Description: "将两个表情符号合成为一张新表情",
+		Help:        "- [emoji][emoji]",
+	}).OnAllMessage().Block(true).SetRule(func(ctx *rosm.Ctx) bool {
 		if len(ctx.Message) == 2 {
 			r1 := face2emoji(ctx.Message[0])
 			if _, ok := emojis[r1]; !ok {

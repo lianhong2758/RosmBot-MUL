@@ -27,3 +27,13 @@ func (ctx *Ctx) SendCustom(value any) H {
 	ctx.logSent(result, nil)
 	return result
 }
+
+// SendMarkdownImage 尝试通过 echo.draw.mdnf 绘制并发送，失败时由调用者选择文本回退。
+func (ctx *Ctx) SendMarkdownImage(md string, prefix ...message.MessageSegment) bool {
+	result, err := CallFunc("echo.draw.mdnf", md)
+	if err != nil || len(result) == 0 {
+		return false
+	}
+	data, ok := result[0].([]byte)
+	return ok && len(data) > 0 && ctx.Send(append(prefix, message.ImageByte(data))...)["code"] == "0"
+}

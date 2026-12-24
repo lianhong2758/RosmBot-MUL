@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 
 	"github.com/lianhong2758/RosmBot-MUL/kanban"
 	"github.com/sirupsen/logrus"
@@ -26,18 +27,75 @@ func LoadConfig(path string, v any) error {
 	return CreateConfig(path, v)
 }
 
-// 覆盖型创建插件config
+// CreateConfig 先写同目录临时文件，写入和关闭成功后再替换目标。
 func CreateConfig(path string, v any) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0666)
+	f, err := os.CreateTemp(filepath.Dir(path), ".config-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), path)
 }
 
-// 保存插件的config
-func (p *PluginData) SaveConfig() {
-	CreateConfig(p.DataFolder+"config.json", p.Config)
+func (p *PluginNode) configPath() string { return filepath.Join(p.Folder(), "config.json") }
+
+func (p *PluginNode) configValue() (reflect.Value, error) {
+	v := reflect.ValueOf(p.meta.Config)
+	if v.Kind() != reflect.Pointer || v.IsNil() || v.Elem().Kind() != reflect.Struct {
+		return reflect.Value{}, fmt.Errorf("rosm: %s Config must be a non-nil struct pointer", p.Name())
+	}
+	return v.Elem(), nil
+}
+
+// LoadConfig 在现有默认值上合并配置。解析成功后才替换原配置。
+func (p *PluginNode) LoadConfig() error {
+	dst, err := p.configValue()
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(p.configPath())
+	if os.IsNotExist(err) {
+		if err = os.MkdirAll(p.Folder(), 0755); err != nil {
+			return err
+		}
+		return p.SaveConfig()
+	}
+	if err != nil {
+		return err
+	}
+	defaults, err := json.Marshal(p.meta.Config)
+	if err != nil {
+		return err
+	}
+	next := reflect.New(dst.Type())
+	if err = json.Unmarshal(defaults, next.Interface()); err != nil {
+		return err
+	}
+	if err = json.Unmarshal(data, next.Interface()); err != nil {
+		return err
+	}
+	dst.Set(next.Elem())
+	return nil
+}
+
+// SaveConfig 返回写入错误。并发访问配置时由插件持有自己的锁。
+func (p *PluginNode) SaveConfig() error {
+	if _, err := p.configValue(); err != nil {
+		return err
+	}
+	return CreateConfig(p.configPath(), p.meta.Config)
 }
 
 // adapter config 路径./config

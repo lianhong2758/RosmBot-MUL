@@ -98,10 +98,13 @@ func (c *Service) serve(ctx context.Context) {
 	defer close(c.done)
 	defer c.cancel()
 	var session sessionState
+	var disconnectedAt time.Time
 	for delay := time.Second; ctx.Err() == nil; delay = min(30*time.Second, delay*2) {
-		err := c.connect(ctx, &session)
+		err := c.connect(ctx, &session, disconnectedAt)
 		c.mu.Lock()
-		if c.online {
+		wasOnline := c.online
+		if wasOnline {
+			disconnectedAt = time.Now()
 			delay = time.Second
 			c.online = false
 			adapter.Delete(c.Bot)
@@ -114,7 +117,14 @@ func (c *Service) serve(ctx context.Context) {
 			log.Error(err)
 			return
 		}
-		log.Warnf("[qq] 网关断开 %v，%v 后重试", err, delay)
+		switch {
+		case errors.Is(err, errReconnectRequested):
+			log.Infof("[qq] 网关请求重连 AppID=%s，%s 后重试", c.BotToken.AppId, delay)
+		case wasOnline:
+			log.Warnf("[qq] 网关连接中断 AppID=%s，%s 后重试，原因=%v", c.BotToken.AppId, delay, err)
+		default:
+			log.Warnf("[qq] 网关连接失败 AppID=%s，%s 后重试，原因=%v", c.BotToken.AppId, delay, err)
+		}
 		select {
 		case <-ctx.Done():
 			return

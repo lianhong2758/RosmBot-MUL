@@ -38,14 +38,15 @@ var (
 // ?: 同 *
 // 表示每隔多长时间时，你还可以使用预定义的 @every <duration> 如每隔十分钟就可以表示为 @every 10m
 func init() {
-	en := rosm.Register(&rosm.PluginData{
-		Name: "定时消息",
-		Help: "- /记录在* * * *的指令\n" +
-			"- /删除指令xxx",
-		DataFolder: "time",
+	cfg := struct{ AskTimeoutSeconds int }{60}
+	en := rosm.Register(rosm.Plugin{
+		Name:        "定时消息",
+		Description: "按设定的时间自动执行指令",
+		Config:      &cfg,
+		DataFolder:  "time",
 	})
-	en.OnRex(`^/记录在(.*)的指令$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
-		reply, err := ctx.Ask("发送想要记录的指令:", time.Minute)
+	en.OnRex(`^/记录在(.*)的指令$`).Require(rosm.Master).NoAt().Usage("/记录在<cron 表达式>的指令").Handle(func(ctx *rosm.Ctx) {
+		reply, err := ctx.Ask("发送想要记录的指令:", time.Duration(cfg.AskTimeoutSeconds)*time.Second)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
 				ctx.Send(message.Text("时间太久了"))
@@ -79,7 +80,7 @@ func init() {
 		registerJob(m.Key, id)
 		ctx.Send(message.Text("记录指令成功!"))
 	})
-	en.OnRex(`^/删除指令(.*)`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/删除指令(.*)`).Require(rosm.Master).Suggest("/删除指令").Usage("<指令>").Handle(func(ctx *rosm.Ctx) {
 		// 允许往正在执行的 cron 中添加任务
 		jobsMu.Lock()
 		defer jobsMu.Unlock()
@@ -98,7 +99,10 @@ func init() {
 		ctx.Send(message.Text("指令删除成功!"))
 	})
 	en.OnStart(func() error {
-		if err := initDB(en.DataFolder + "tasks.db"); err != nil {
+		if cfg.AskTimeoutSeconds <= 0 {
+			cfg.AskTimeoutSeconds = 60
+		}
+		if err := initDB(en.Folder() + "tasks.db"); err != nil {
 			return err
 		}
 		cronRun(TimeDB)

@@ -18,7 +18,7 @@ var fonts = map[string]string{
 	"maoken": MaokenFontFile,
 }
 
-func init() {
+func registerFunctions(render *renderConfig, folder string) {
 	functions := map[string]rosm.PluginFunc{
 		//@0 fontname
 		"echo.font.get": func(args []string) ([]any, error) {
@@ -31,28 +31,39 @@ func init() {
 			}
 			return []any{path}, nil
 		},
-		//@0 md @1 fontpath @2 filepath
-		"echo.draw.md": func(args []string) ([]any, error) {
-			switch len(args) {
-			case 1:
-				filepath := "data/echo/md-" + strconv.FormatUint(uint64(rand.Uint32()), 10) + ".png"
-				err := DrawMD(args[0], MaokenFontFile, filepath, 850)
-				return []any{filepath}, err
-
-			case 2:
-				filepath := "data/echo/md-" + strconv.FormatUint(uint64(rand.Uint32()), 10) + ".png"
-				err := DrawMD(args[0], args[1], filepath, 850)
-				return []any{filepath}, err
-			case 3:
-				err := DrawMD(args[0], args[1], args[2], 850)
-				return []any{args[2]}, err
-			case 4:
-				w, _ := strconv.Atoi(args[3])
-				err := DrawMD(args[0], args[1], args[2], w)
-				return []any{args[2]}, err
-			default:
-				return nil, errors.New("nil args input error")
+		// 只在内存绘制，返回 PNG 字节。
+		"echo.draw.mdnf": func(args []string) ([]any, error) {
+			if len(args) != 1 {
+				return nil, errors.New("expected markdown")
 			}
+			data, err := render.drawMessage(args[0])
+			if err != nil {
+				return nil, err
+			}
+			return []any{data}, nil
+		},
+		// 绘制到文件，返回 PNG 路径。
+		"echo.draw.md": func(args []string) ([]any, error) {
+			if len(args) < 1 || len(args) > 4 {
+				return nil, errors.New("expected markdown [font [path [width]]]")
+			}
+			font, width := render.Font, render.Width
+			if len(args) >= 2 {
+				font = args[1]
+			}
+			var path string
+			if len(args) >= 3 {
+				path = args[2]
+			} else {
+				path = folder + "md-" + strconv.FormatUint(rand.Uint64(), 10) + ".png"
+			}
+			if len(args) == 4 {
+				width, _ = strconv.Atoi(args[3])
+			}
+			if width < 1 {
+				return nil, errors.New("invalid markdown width")
+			}
+			return []any{path}, DrawMD(args[0], font, path, width)
 		},
 	}
 	for name, fn := range functions {

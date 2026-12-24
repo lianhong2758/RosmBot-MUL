@@ -9,7 +9,7 @@ import (
 var Version = "v0.1"
 
 var banner string = "* RosmBot-MUL " + Version + " + Golang\n" +
-	"* " + time.Now().Format("2006-01-02 :15:04:06") + " +0800 CST\n" +
+	"* " + time.Now().Format(time.DateTime+" -0700 MST") + "\n" +
 	"* Project: https://github.com/lianhong2758/RosmBot-MUL"
 var line string = "-----------------------------------------------------"
 

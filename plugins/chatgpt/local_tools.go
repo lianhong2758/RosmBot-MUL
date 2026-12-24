@@ -9,7 +9,7 @@ import (
 )
 
 // LocalTool 为已经通过 rosm.RegisterFunc 公开的函数提供模型侧说明。
-// Plugin 对应 PluginData.Name；公共基础函数可以留空。
+// Plugin 对应 Plugin.Name；公共基础函数可以留空。
 type LocalTool struct {
 	Name        string
 	Description string
@@ -51,7 +51,7 @@ func localToolSnapshot() []LocalTool {
 }
 
 func (tool LocalTool) authorize(ctx *rosm.Ctx) error {
-	if tool.MasterOnly && (ctx == nil || ctx.Bot == nil || !rosm.OnlyMaster()(ctx)) {
+	if !extensionTurn(ctx) {
 		return fmt.Errorf("tool requires bot master permission")
 	}
 	if tool.Plugin != "" {
@@ -61,28 +61,4 @@ func (tool LocalTool) authorize(ctx *rosm.Ctx) error {
 		}
 	}
 	return nil
-}
-
-func init() {
-	tools := []LocalTool{
-		{Name: "public.font.get", Description: "获取字体文件路径。args=[字体名]。字体名可用 regular,bold,sakura,consolas,syumatu,nisi,violet,glow,impact,hachimarupop,maoken,dir。"},
-		{Name: "public.draw.pic", Description: "将文字渲染成图片并发送给当前用户。args=[文字,字体名]，默认建议 maoken；文字最多4000字符。"},
-		{Name: "public.draw.shake", Description: "将文字渲染成抖动GIF并发送给当前用户。args=[文字,字体名]，默认建议 maoken；文字最多4000字符。"},
-		{Name: "public.wallet.get", Description: "查询当前对话用户的钱包余额。args=[]，用户身份由程序绑定。", Prepare: func(ctx *rosm.Ctx, args []string) ([]string, error) {
-			if len(args) != 0 {
-				return nil, fmt.Errorf("expected empty args; user identity is supplied by the bot")
-			}
-			if ctx == nil || ctx.User.ID == "" {
-				return nil, fmt.Errorf("missing current user")
-			}
-			return []string{ctx.User.ID}, nil
-		}},
-		{Name: "public.wallet.add", MasterOnly: true, Description: "主人权限：增减钱包余额。args=[uid,整数变动金额]。"},
-		{Name: "public.wallet.list", MasterOnly: true, Description: "主人权限：查询指定用户钱包排序。args=[asc或desc,uid1,uid2,...]。"},
-	}
-	for _, tool := range tools {
-		if err := RegisterLocalTool(tool); err != nil {
-			panic(err)
-		}
-	}
 }

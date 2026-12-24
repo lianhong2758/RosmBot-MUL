@@ -66,8 +66,13 @@ func buildToolCatalog(ctx context.Context, caller *rosm.Ctx, cfg chatConfig) too
 		catalog.Routes[name] = route
 		catalog.Definitions = append(catalog.Definitions, route.Definition)
 	}
+	// 不把能自行访问宿主机的插件函数、外部服务与沙盒工具混用。
+	addFileTools(caller, add)
+	if !extensionTurn(caller) {
+		return catalog
+	}
 	for _, tool := range localToolSnapshot() {
-		if !slices.Contains(cfg.Tools.LocalAllow, tool.Name) || tool.authorize(caller) != nil {
+		if !slices.Contains(cfg.Tools.LocalAllow, tool.Name) || !rosm.HasFunc(tool.Name) || tool.authorize(caller) != nil {
 			continue
 		}
 		add(toolRoute{

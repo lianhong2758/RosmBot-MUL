@@ -9,11 +9,11 @@ import (
 )
 
 func init() {
-	en := rosm.Register(&rosm.PluginData{
-		Name: "撤回消息",
-		Help: "- 撤回",
+	en := rosm.Register(rosm.Plugin{
+		Name:        "撤回消息",
+		Description: "在 OneBot 平台撤回指定消息",
 	})
-	en.OnWord("撤回").MUL(ob11.BotType).SetRule(rosm.OnlyMaster(), rosm.OnlyReply(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnWord("撤回").MUL(ob11.BotType).Require(rosm.Master).NoAt().Guard(rosm.OnlyReply()).Handle(func(ctx *rosm.Ctx) {
 		ob11.DeleteMessage(ctx, ctx.ReplyID)
 		ob11.DeleteMessage(ctx, ctx.MessageID)
 		logrus.Info("[delete]撤回消息", ctx.ReplyID, " - ", ctx.MessageID)

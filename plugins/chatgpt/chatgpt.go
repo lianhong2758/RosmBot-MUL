@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -17,10 +18,11 @@ type chatGPTResponseBody struct {
 }
 
 type chatGPTRequestBody struct {
-	Model      string           `json:"model"`
-	Messages   []chatMessage    `json:"messages"`
-	Tools      []toolDefinition `json:"tools,omitempty"`
-	ToolChoice string           `json:"tool_choice,omitempty"`
+	ReasoningEffort string           `json:"reasoning_effort,omitempty"`
+	Model           string           `json:"model"`
+	Messages        []chatMessage    `json:"messages"`
+	Tools           []toolDefinition `json:"tools,omitempty"`
+	ToolChoice      string           `json:"tool_choice,omitempty"`
 }
 
 type chatMessage struct {
@@ -64,7 +66,7 @@ type chatUsage struct {
 var client = &http.Client{Timeout: 5 * time.Minute}
 
 func completions(ctx context.Context, messages []chatMessage, cfg chatConfig, tools []toolDefinition, final bool) (*chatGPTResponseBody, error) {
-	request := chatGPTRequestBody{Model: cfg.Mode, Messages: messages, Tools: tools}
+	request := chatGPTRequestBody{Model: cfg.Mode, ReasoningEffort: cfg.ReasoningEffort, Messages: messages, Tools: tools}
 	if len(tools) > 0 {
 		request.ToolChoice = "auto"
 		if final {
@@ -75,30 +77,72 @@ func completions(ctx context.Context, messages []chatMessage, cfg chatConfig, to
 	if err != nil {
 		return nil, err
 	}
-	base := strings.TrimRight(cfg.ProxyURL, "/")
-	if base == "" {
-		base = "https://api.openai.com/v1"
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+cfg.Apikey)
-	req.Header.Set("Content-Type", "application/json")
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("chat completions HTTP %d", res.StatusCode)
-	}
 	var result chatGPTResponseBody
-	if err := json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(&result); err != nil {
+	if err := apiJSON(ctx, cfg, http.MethodPost, "/chat/completions", body, &result); err != nil {
 		return nil, err
 	}
 	if len(result.Choices) == 0 {
 		return nil, fmt.Errorf("chat completions returned no choices")
 	}
 	return &result, nil
+}
+
+func apiJSON(ctx context.Context, cfg chatConfig, method, path string, body []byte, out any) error {
+	base := strings.TrimRight(strings.TrimSpace(cfg.ProxyURL), "/")
+	if base == "" {
+		base = defaultBase
+	}
+	req, err := http.NewRequestWithContext(ctx, method, base+path, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("API 地址无效")
+	}
+	req.Header.Set("Accept", "application/json")
+	if cfg.Apikey != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.Apikey)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("%s 连接失败，请检查 API 地址和网络", path)
+	}
+	defer res.Body.Close()
+	if res.StatusCode == 401 || res.StatusCode == 403 {
+		return fmt.Errorf("%s HTTP %d，请检查 API Key 和权限", path, res.StatusCode)
+	}
+	if res.StatusCode/100 != 2 {
+		return fmt.Errorf("%s HTTP %d", path, res.StatusCode)
+	}
+	if strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+		return fmt.Errorf("%s 返回了网页，请检查 API 地址和鉴权", path)
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out); err != nil {
+		return fmt.Errorf("%s 未返回有效的 JSON 数据", path)
+	}
+	return nil
+}
+func listModels(ctx context.Context, cfg chatConfig) ([]string, error) {
+	var models struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := apiJSON(ctx, cfg, http.MethodGet, "/models", nil, &models); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(models.Data))
+	for _, m := range models.Data {
+		if validModel(m.ID) {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("当前接口没有返回可用模型")
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), nil
 }

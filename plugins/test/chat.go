@@ -6,15 +6,16 @@ import (
 )
 
 func init() {
-	en := rosm.Register(&rosm.PluginData{
-		Name: "@回复",
-		Help: "- @机器人",
+	en := rosm.Register(rosm.Plugin{
+		Name:        "@回复",
+		Description: "单独提及机器人时，收到一句简短回应",
+		Help:        "- @机器人",
 	})
 	// 单独唤醒不依赖命令前缀，也不应拦截图片等非文本消息。
 	onlyWake := func(ctx *rosm.Ctx) bool {
 		return ctx.Text == "" && len(ctx.Message) == 0 && !ctx.HasAt()
 	}
-	en.OnMessage().SetRule(rosm.OnlyAtMe(), onlyWake).Handle(func(ctx *rosm.Ctx) {
+	en.OnMessage().AtMe().Guard(onlyWake).Handle(func(ctx *rosm.Ctx) {
 		ctx.Send(message.Text(rosm.GetRandBotName(), "不在呢~"))
 	})
 }

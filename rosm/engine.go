@@ -23,7 +23,7 @@ type Engine struct {
 	cancel                       context.CancelFunc
 	lifecycle                    sync.Mutex
 	initialized, started, closed bool
-	active                       []*PluginData
+	active                       []*PluginNode
 	gate                         sync.Mutex
 	accepting                    bool
 	wg                           sync.WaitGroup
@@ -33,7 +33,7 @@ var Default = NewEngine()
 
 func NewEngine() *Engine {
 	r := NewRegistry()
-	r.Register(builtin())
+	r.response = registerResponse(r)
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Engine{Registry: r, dispatcher: Dispatcher{r}, db: newModel(), ctx: ctx, cancel: cancel, next: &waiters{byType: make(map[EventType][]*nextWaiter)}}
 }
@@ -68,19 +68,19 @@ func (e *Engine) init() error {
 		}
 	}
 	for _, p := range e.Registry.ordered {
-		if err := os.MkdirAll(p.DataFolder, 0755); err != nil {
+		if err := os.MkdirAll(p.meta.DataFolder, 0755); err != nil {
 			return err
 		}
-		if p.Config != nil {
-			if err := LoadConfig(p.DataFolder+"config.json", p.Config); err != nil {
-				return fmt.Errorf("config %s: %w", p.Name, err)
+		if p.meta.Config != nil {
+			if err := p.LoadConfig(); err != nil {
+				return fmt.Errorf("config %s: %w", p.meta.Name, err)
 			}
 		}
 	}
 	if err := e.Registry.build(config.CmdStar); err != nil {
 		return err
 	}
-	if err := e.db.open(e.Registry.plugins[boten.Name].DataFolder+"settings.db", e.Registry); err != nil {
+	if err := e.db.open(e.ResponsePlugin().Folder()+"settings.db", e.Registry); err != nil {
 		return err
 	}
 	e.initialized = true
@@ -88,7 +88,7 @@ func (e *Engine) init() error {
 		e.active = append(e.active, p)
 		if p.start != nil {
 			if err := p.start(); err != nil {
-				return errors.Join(fmt.Errorf("start %s: %w", p.Name, err), e.close())
+				return errors.Join(fmt.Errorf("start %s: %w", p.meta.Name, err), e.close())
 			}
 		}
 	}
@@ -180,7 +180,7 @@ func (e *Engine) dispatch(ctx *Ctx, kind EventType, incoming bool) bool {
 	if !ready {
 		return (kind == "message" && ctx.sendNext(AllMessage)) || ctx.sendNext(kind)
 	}
-	return e.dispatcher.run(ctx, kind)
+	return e.dispatcher.run(ctx, kind, incoming)
 }
 
 // 旧入口同步完成建表，注册账号不再依赖监听协程。

@@ -25,27 +25,27 @@ func (db *model) open(path string, r *Registry) error {
 	for _, p := range r.ordered {
 		if err := db.createTable(p); err != nil {
 			db.close()
-			return fmt.Errorf("rosm: create %s: %w", p.Name, err)
+			return fmt.Errorf("rosm: create %s: %w", p.meta.Name, err)
 		}
 	}
 	return nil
 }
 
-func (db *model) createTable(p *PluginData) error {
+func (db *model) createTable(p *PluginNode) error {
 	conn := db.sql
-	if p.SettingsDB != "" {
-		if !filepath.IsLocal(p.SettingsDB) {
-			return fmt.Errorf("invalid settings path %q", p.SettingsDB)
+	if p.meta.SettingsDB != "" {
+		if !filepath.IsLocal(p.meta.SettingsDB) {
+			return fmt.Errorf("invalid settings path %q", p.meta.SettingsDB)
 		}
 		var err error
-		conn, err = sql.Open("sqlite", filepath.Join(p.DataFolder, p.SettingsDB))
+		conn, err = sql.Open("sqlite", filepath.Join(p.meta.DataFolder, p.meta.SettingsDB))
 		if err != nil {
 			return err
 		}
 		conn.SetMaxOpenConns(1)
-		db.private[p.Name] = conn
+		db.private[p.meta.Name] = conn
 	}
-	_, err := conn.Exec("CREATE TABLE IF NOT EXISTS " + pluginTable(p.Name) + " (RoomKey TEXT PRIMARY KEY, Disabled BOOLEAN NOT NULL DEFAULT 0, TextValue TEXT NOT NULL DEFAULT '', IntValue INTEGER NOT NULL DEFAULT 0)")
+	_, err := conn.Exec("CREATE TABLE IF NOT EXISTS " + pluginTable(p.meta.Name) + " (RoomKey TEXT PRIMARY KEY, Disabled BOOLEAN NOT NULL DEFAULT 0, TextValue TEXT NOT NULL DEFAULT '', IntValue INTEGER NOT NULL DEFAULT 0)")
 	return err
 }
 
@@ -125,17 +125,17 @@ func (db *model) FindInt(plugin, room string) (int, error) {
 // 查询是否开启插件
 func MatcherIsOn(m *Matcher) func(ctx *Ctx) bool {
 	return func(ctx *Ctx) bool {
-		off, err := ctx.engineOf().db.FindOff(m.PluginNode.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
-		log.Debugln("[db]PluginIsOn 插件:", m.PluginNode.Name, "Disabled: ", off, "err: ", err)
-		return (!off && err == nil) || (!m.PluginNode.DefaultOff && err == sql.ErrNoRows)
+		off, err := ctx.engineOf().db.FindOff(m.PluginNode.meta.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
+		log.Debugln("[db]PluginIsOn 插件:", m.PluginNode.meta.Name, "Disabled: ", off, "err: ", err)
+		return (!off && err == nil) || (!m.PluginNode.meta.DefaultOff && err == sql.ErrNoRows)
 	}
 }
 
 // 查询是否开启插件,传入Plugin
-func PluginIsOn(PluginNode *PluginData) func(ctx *Ctx) bool {
+func PluginIsOn(PluginNode *PluginNode) func(ctx *Ctx) bool {
 	return func(ctx *Ctx) bool {
-		off, err := ctx.engineOf().db.FindOff(PluginNode.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
-		log.Debugln("[db]PluginIsOn 插件:", PluginNode.Name, "Disabled: ", off, "err: ", err)
-		return (!off && err == nil) || (!PluginNode.DefaultOff && err == sql.ErrNoRows)
+		off, err := ctx.engineOf().db.FindOff(PluginNode.meta.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
+		log.Debugln("[db]PluginIsOn 插件:", PluginNode.meta.Name, "Disabled: ", off, "err: ", err)
+		return (!off && err == nil) || (!PluginNode.meta.DefaultOff && err == sql.ErrNoRows)
 	}
 }
