@@ -12,7 +12,6 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sirupsen/logrus v1.10.2
 	github.com/tidwall/gjson v1.22.1
-	github.com/yuin/goldmark v1.8.8
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
@@ -33,6 +32,7 @@ require (
 	github.com/tidwall/match v1.2.2 // indirect
 	github.com/tidwall/pretty v1.3.2 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
+	github.com/yuin/goldmark v1.8.8 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

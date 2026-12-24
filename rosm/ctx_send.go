@@ -1,6 +1,10 @@
 package rosm
 
-import "github.com/lianhong2758/RosmBot-MUL/message"
+import (
+	"strconv"
+
+	"github.com/lianhong2758/RosmBot-MUL/message"
+)
 
 // 快捷发送消息
 func (ctx *Ctx) Send(m ...message.MessageSegment) H {
@@ -30,7 +34,16 @@ func (ctx *Ctx) SendCustom(value any) H {
 
 // SendMarkdownImage 尝试通过 echo.draw.mdnf 绘制并发送，失败时由调用者选择文本回退。
 func (ctx *Ctx) SendMarkdownImage(md string, prefix ...message.MessageSegment) bool {
-	result, err := CallFunc("echo.draw.mdnf", md)
+	return ctx.sendMarkdownImage(prefix, md)
+}
+
+// SendMarkdownImageWidth 仅覆盖本次消息的绘图宽度。
+func (ctx *Ctx) SendMarkdownImageWidth(md string, width int, prefix ...message.MessageSegment) bool {
+	return ctx.sendMarkdownImage(prefix, md, strconv.Itoa(width))
+}
+
+func (ctx *Ctx) sendMarkdownImage(prefix []message.MessageSegment, args ...string) bool {
+	result, err := CallFunc("echo.draw.mdnf", args...)
 	if err != nil || len(result) == 0 {
 		return false
 	}

@@ -67,7 +67,7 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 | --- | --- | --- |
 | `echo.font.get` | 字体名 | 字体路径 |
 | `echo.draw.md` | Markdown 正文，可依次追加字体路径、输出路径、宽度 | PNG 文件路径 |
-| `echo.draw.mdnf` | Markdown 正文 | 内存中的 PNG 字节（`[]byte`） |
+| `echo.draw.mdnf` | Markdown 正文、可选宽度（像素） | 内存中的 PNG 字节（`[]byte`） |
 
 这三个函数由 `plugins/echo/functions.go` 注册，当前均未向模型开放。AI 回复、帮助菜单和用法图片通过 `ctx.SendMarkdownImage` 调用 `echo.draw.mdnf` 生成。
 

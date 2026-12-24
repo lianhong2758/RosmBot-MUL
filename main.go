@@ -26,6 +26,7 @@ import (
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/echo"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/lc"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/onplugin"
+	_ "github.com/lianhong2758/RosmBot-MUL/plugins/selfcheck"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/test"
 	_ "github.com/lianhong2758/RosmBot-MUL/plugins/time"
 	//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
