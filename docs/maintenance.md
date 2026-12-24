@@ -40,7 +40,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 | `config/ob11.json` | 仅在启用 OB11 后加载。检查连接方向、地址和 Token |
 | `data/regulate/settings.db` | 共享插件开关和房间数据，按插件名建表。 |
 | `data/time/tasks.db` | 定时任务及命令数据。维护房间键时保留既有 80 字节键的读取能力 |
-| `data/chatgpt/` | `config.json` 保存模型、密钥和工具配置，`preset/` 保存预设，`chatgpt.db` 保存房间开关和预设选择。聊天上下文仅在内存中缓存 15 分钟。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
+| `data/chatgpt/` | `config.json` 保存默认模型、密钥和工具配置，`preset/` 保存预设正文，`chatgpt.db` 保存房间开关、预设选择、模型和思考等级。详见 [ChatGPT 配置](../plugins/chatgpt/README.md)。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
 
 更新前先停止进程，备份当前二进制、`config/` 和 `data/`。同时备份自定义的框架配置文件。升级后先检查日志和插件开关，再检查定时任务。需要回滚时先停机，再恢复对应版本的程序和数据。不要提交密钥、真实聊天日志、用户标识或数据库。共享日志前可将 `LogMessageContent` 设为 `false`，并另行遮盖账号信息。
 
@@ -78,13 +78,13 @@ OB11 提取回复 ID 并跳过前导空白后，只识别一次开头的机器�
 
 正文每个 At 按出现顺序生成一个 [at]，对应 `ctx.AtList` 中的一个目标。重复目标和正文里的机器人均保留。`ctx.At(0)` 取第一个目标，越界返回空字符串。全体成员的目标是 "all"，仅允许单个用户时需明确排除。普通文本中的 [at] 会转义。匹配时保留正文中的空白，正则可使用 \s* 处理平台插入的空格。
 
-~~~go
+```go
 en.OnRex(`^查询\s*\[at\]\s*$`).SetRule(rosm.OnlyAtN(1)).Handle(func(ctx *rosm.Ctx) {
     uid := ctx.At(0)
     if uid == "all" || uid == "" { return }
     ctx.Send(message.Text("用户 ID：", uid))
 })
-~~~
+```
 
 OnlyAt() 要求至少一个正文目标，OnlyAtN(n) 要求恰好 n 个，NoAtForOther() 要求没有正文目标。其他适配器可将 At 转换成 message.AT(id)，然后使用 rosm.StripBotPrefix 和 rosm.MatchText 生成一致的匹配文本和目标列表。
 
@@ -92,7 +92,7 @@ OnlyAt() 要求至少一个正文目标，OnlyAtN(n) 要求恰好 n 个，NoAtFo
 
 ctx.SessionKey() 区分平台、机器人、频道、房间、私聊和用户。ctx.RoomKey() 可用于群共享状态，ctx.UserKey() 可用于跨房间的用户状态。对应的 SameSession、SameRoom、SameUser 方法返回规则。
 
-~~~go
+```go
 en.OnWord("确认昵称").Handle(func(ctx *rosm.Ctx) {
     reply, err := ctx.Ask("请输入昵称", 30*time.Second)
     if err != nil { return }
@@ -101,7 +101,7 @@ en.OnWord("确认昵称").Handle(func(ctx *rosm.Ctx) {
         ctx.Send(message.Text("昵称已确认：", reply.Text))
     }
 })
-~~~
+```
 
 WaitNext、Ask 和 Confirm 默认只消费同一会话的下一条匹配消息。WaitNext 和 Ask 可附加规则。Confirm 会跳过无法识别的回复。通过 ctx.WithContext(parent) 创建带取消信号的新上下文，事件数据只读共享，临时状态及匹配结果独立。发送本身是同步操作，等待超时无法中断正在执行的底层发送。
 

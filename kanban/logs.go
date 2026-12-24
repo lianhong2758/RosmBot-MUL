@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 )
@@ -33,7 +34,7 @@ func (m ColorFormatter) Format(entry *log.Entry) ([]byte, error) {
 		buff = entry.Buffer
 	}
 	//时间
-	formatTime := entry.Time.Format("15:04:06")
+	formatTime := entry.Time.Format(time.TimeOnly)
 	//设置格式
 	fmt.Fprintf(buff, "\033[3%dm[%s]\033[0m %s %s\n", color, entry.Level, formatTime, entry.Message)
 	return buff.Bytes(), nil
@@ -49,7 +50,7 @@ func (m ColorNotFormatter) Format(entry *log.Entry) ([]byte, error) {
 		buff = entry.Buffer
 	}
 	//时间
-	formatTime := entry.Time.Format("15:04:06")
+	formatTime := entry.Time.Format(time.TimeOnly)
 	//设置格式
 	fmt.Fprintf(buff, "[%s] %s %s\n", entry.Level, formatTime, entry.Message)
 	return buff.Bytes(), nil

@@ -21,7 +21,7 @@ func runAgent(ctx context.Context, caller *rosm.Ctx, messages []chatMessage, cfg
 }
 
 func runWithCatalog(ctx context.Context, caller *rosm.Ctx, messages []chatMessage, cfg chatConfig, catalog toolCatalog) (agentResult, error) {
-	result := agentResult{Messages: append([]chatMessage(nil), messages...)}
+	result := agentResult{Messages: messages}
 	calls := 0
 	for round := 0; round <= cfg.Tools.MaxRounds; round++ {
 		final := round == cfg.Tools.MaxRounds || calls >= cfg.Tools.MaxCalls

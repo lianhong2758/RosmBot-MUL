@@ -6,7 +6,7 @@
 
 - 插件之间通过进程内函数注册表互相调用，业务输入固定为 `[]string`，结果为 `[]any`，错误单独返回。
 - 内部互调不使用 MCP，不经过网络或消息匹配器，实现在 `rosm/plugin_call.go` 一个文件内。
-- `plugins/public` 的字体、绘图、钱包功能通过该接口公开，已有消费者全部迁移。
+- `plugins/echo` 注册字体查询与 Markdown 绘图函数，供项目内调用。
 - ChatGPT 通过工具调用循环访问本地插件和外部 MCP 服务。
 - 标准 MCP 只用于外部服务；首版实现 Tools，不实现 Resources/Prompts 的发现接口，也不将机器人作为 MCP Server 对外发布。
 
@@ -19,7 +19,7 @@ flowchart TD
     B --> C[工具目录与显式路由表]
     C --> D[本地参数与权限适配]
     D --> E[rosm.CallFunc]
-    E --> F[public / 其他插件公开函数]
+    E --> F[echo / 其他插件公开函数]
     G[普通 Go 插件代码] --> E
     C --> H[MCP Go SDK 客户端]
     H --> I[stdio MCP 服务]
@@ -61,34 +61,19 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 
 数组表示多个返回值；一个列表结果应作为一个元素返回，例如 `[]any{wallets}`。内部可返回任意 Go 类型；向模型传递时仅接受能转换为 JSON 的值，以及单独处理的图片字节。
 
-## 4. public 迁移
+## 4. 已注册的内部函数
 
-目录保留 `plugins/public`，Go 包名仍为 `walle`。`functions.go` 注册能力；原有绘图函数和字体常量保留为包内实现兼容入口，其他插件已全部通过注册表访问。
-
-| 函数名称 | 输入 | 成功结果 |
+| 函数 | 参数 | 返回值 |
 | --- | --- | --- |
-| `public.font.get` | `[fontName]` | `[字体路径 string]` |
-| `public.draw.pic` | `[text, fontName]` | `[图片 []byte]` |
-| `public.draw.shake` | `[text, fontName]` | `[GIF []byte]` |
-| `public.wallet.get` | `[uid]` | `[余额 int]`，无记录时为 0 |
-| `public.wallet.add` | `[uid, delta]` | `[]`，delta 为带符号十进制整数 |
-| `public.wallet.list` | `[asc或desc, uid1, uid2, ...]` | `[[]map[string]any]`，记录字段为 `uid`、`money` |
+| `echo.font.get` | 字体名 | 字体路径 |
+| `echo.draw.md` | Markdown 正文，可依次追加字体路径、输出路径、宽度 | PNG 文件路径 |
 
-字体名称：`regular`、`bold`、`sakura`、`consolas`、`syumatu`、`nisi`、`violet`、`glow`、`impact`、`hachimarupop`、`maoken`。`dir` 返回字体目录，不能作为绘图字体。
-
-文字渲染最多 4000 字符；画布边长最多 8192、总像素最多 400 万，超限返回错误。字体仍需放置在原有 `data/font/` 目录。
-
-迁移文件：
-
-- `plugins/score/sign_in.go`：钱包增减和余额查询。
-- `plugins/score/draw.go`：按名称获取字体。
-- `plugins/onplugin/render.go`、`echo.go`：帮助图片、Markdown 字体、文字图片和 GIF。
-- `plugins/phi/phi.go`、`draw.go`、`path.go`：移除初始化阶段字体读取，改为绘图时获取。
-- `main.go`：显式空导入 `plugins/public`，即使消费者不再导入 public，也能完成注册。
-
-钱包数据继续使用 `data/wallet/wallet.db` 和原表结构。查询使用绑定参数，余额增减使用单条 SQLite UPSERT，避免并发读取后覆盖。
+这两个函数由 `plugins/echo/functions.go` 注册，当前均未向模型开放。帮助菜单和用法图片由 `plugins/onplugin/render.go` 调用 `echo.draw.md` 生成。
 
 ## 5. ChatGPT 工具层
+
+[文件沙盒与工具权限](../plugins/chatgpt/README.md) 说明了各命令的访问范围。内置文件工具与扩展目录互斥。只有可信主人私聊发送 `//工具` 时才加载本地扩展和外部 MCP，`MasterOnly=false` 也无法解除这层限制。
+
 
 文件职责：
 
@@ -119,9 +104,7 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 
 适配器校验字符串数组，拒绝缺失字段、null、其他字段和额外 JSON 值，然后调用 `rosm.CallFunc`。
 
-`public.wallet.get` 的模型参数特意设为 `{"args":[]}`：适配层从当前真实消息绑定用户 ID，模型不能指定另一个用户。Go 代码直接调用该函数时仍传 `[uid]`。
-
-默认只向模型开放余额查询、静态图片、抖动图片。钱包修改和多人钱包列表默认不在白名单内；即使配置开放，也要求机器人主人权限。其他插件工具通过 `LocalTool.Plugin` 关联 `PluginData.Name`，在生成目录及实际执行时检查目标插件的启用状态。
+默认的 `Tools.LocalAllow` 为空。仅当函数已注册、具有 `LocalTool` 声明、列入白名单且当前用户有权限时，模型才可调用。其他插件工具通过 `LocalTool.Plugin` 关联 `PluginData.Name`，在生成目录及实际执行时检查目标插件的启用状态。
 
 ### 5.2 让其他插件供 ChatGPT 调用
 
@@ -136,7 +119,7 @@ if err := chatgpt.RegisterLocalTool(chatgpt.LocalTool{
 }); err != nil { panic(err) }
 ```
 
-再将 `demo.echo` 加入 `Tools.LocalAllow`，并在入口导入该插件。需要绑定身份或额外校验时，通过 `Prepare func(*rosm.Ctx, []string) ([]string, error)` 处理。public 是共享基础能力，没有独立消息插件归属，因此其 `Plugin` 留空。
+再将 `demo.echo` 加入 `Tools.LocalAllow`，并在入口导入该插件。需要绑定身份或额外校验时，通过 `Prepare func(*rosm.Ctx, []string) ([]string, error)` 处理。
 
 现有消息 Handler 不会自动转换为工具。需要被调用的业务逻辑应抽成 `PluginFunc`，消息处理和模型调用共同复用它。
 
@@ -168,7 +151,7 @@ MCP 文本、结构化结果、资源链接、内嵌资源和音频等非图片�
 | 字段 | 默认行为 |
 | --- | --- |
 | `Tools.Enabled` | true，控制本地和外部工具总开关 |
-| `Tools.LocalAllow` | 余额查询、文字图片、抖动图片；空数组不开放本地工具 |
+| `Tools.LocalAllow` | 默认空数组，不开放本地工具 |
 | `Tools.MaxRounds` | 最多 8 轮工具执行，另有最终文本请求 |
 | `Tools.MaxCalls` | 每轮对话最多尝试 32 个工具调用 |
 | `Tools.CallTimeoutSeconds` | 外部连接、发现、工具执行期限 30 秒 |
@@ -209,7 +192,7 @@ stdio 示例：
 
 ## 8. 实施阶段和验证
 
-1. 新增注册表，迁移 public 与 score/test/phi 调用方。
+1. 新增进程内函数注册表。
 2. 扩展模型消息结构，增加本地工具适配和多轮执行。
 3. 接入 SDK、stdio/HTTP、分页、缓存、超时重连和退出清理。
 4. 完成权限、身份绑定、会话隔离、旧配置兼容及回归验证。

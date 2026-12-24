@@ -29,20 +29,25 @@ type MCPServerConfig struct {
 }
 
 type chatConfig struct {
-	Apikey     string
-	ProxyURL   string
-	Mode       string
-	Tools      toolsConfig
-	MCPServers []MCPServerConfig
+	Apikey          string
+	ProxyURL        string
+	Mode            string
+	ReasoningEffort string
+	Tools           toolsConfig
+	MCPServers      []MCPServerConfig
 }
+
+const defaultEffort = "minimal"
+const defaultBase = "https://aeroaxiom.space/v2"
 
 var configMu sync.RWMutex
 var config = chatConfig{
-	ProxyURL: "https://api.alioth.center/akasha-whisper/v1/",
-	Mode:     "gpt-4o-mini",
+	ProxyURL:        defaultBase,
+	ReasoningEffort: defaultEffort,
+	Mode:            "gpt-6-luna",
 	Tools: toolsConfig{
 		Enabled:    true,
-		LocalAllow: []string{"public.wallet.get", "public.draw.pic", "public.draw.shake"},
+		LocalAllow: []string{},
 		MaxRounds:  8, MaxCalls: 32, CallTimeoutSeconds: 30, TurnTimeoutSeconds: 180,
 	},
 }
@@ -51,6 +56,9 @@ func configSnapshot() chatConfig {
 	configMu.RLock()
 	defer configMu.RUnlock()
 	cfg := config
+	if cfg.ReasoningEffort == "" {
+		cfg.ReasoningEffort = defaultEffort
+	}
 	if cfg.Tools.MaxRounds <= 0 {
 		cfg.Tools.MaxRounds = 8
 	}
