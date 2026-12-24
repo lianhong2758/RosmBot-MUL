@@ -15,7 +15,7 @@ func init() {
 	en.OnRex(`^/用法\s*(.*)`).NoAt().Suggest("/用法").Usage("<插件名>").Handle(showUsage)
 }
 
-func showMenu(ctx *rosm.Ctx) { sendHelp(ctx, renderMenu(rosm.GetPlugins())) }
+func showMenu(ctx *rosm.Ctx) { sendHelp(ctx, renderMenu(ctx, rosm.GetPlugins())) }
 
 func showUsage(ctx *rosm.Ctx) {
 	name := strings.TrimSpace(ctx.Arg(1))
@@ -28,9 +28,12 @@ func showUsage(ctx *rosm.Ctx) {
 		ctx.Send(message.Text("未找到插件「", name, "」，发送 /help 查看插件名。"))
 		return
 	}
-	status := "已停用"
+	sendHelp(ctx, renderUsage(plugin, pluginStatus(ctx, plugin)))
+}
+
+func pluginStatus(ctx *rosm.Ctx, plugin *rosm.PluginNode) string {
 	if rosm.PluginIsOn(plugin)(ctx) {
-		status = "已启用"
+		return "已启用"
 	}
-	sendHelp(ctx, renderUsage(plugin, status))
+	return "已停用"
 }

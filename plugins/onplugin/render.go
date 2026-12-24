@@ -20,16 +20,16 @@ func syntax(info rosm.CommandInfo) string {
 	return strings.TrimSpace(strings.Join(info.Names, "、") + " " + info.Usage)
 }
 
-func renderMenu(plugins map[string]*rosm.PluginNode) string {
+func renderMenu(ctx *rosm.Ctx, plugins map[string]*rosm.PluginNode) string {
 	var md strings.Builder
-	fmt.Fprintf(&md, "# RosmBot  ·  插件介绍\n\n> 共 %d 个插件\n\n", len(plugins))
-	md.WriteString("| 序号 | 插件名称 | 功能简介 |\n| --- | --- | --- |\n")
+	fmt.Fprintf(&md, "# RosmBot  ·  插件介绍\n\n> 当前会话　｜　共 %d 个插件\n\n", len(plugins))
+	md.WriteString("| 序号 | 插件名称 | 状态 | 功能简介 |\n| --- | --- | :---: | --- |\n")
 	for i, name := range slices.Sorted(maps.Keys(plugins)) {
 		desc := strings.Join(strings.Fields(plugins[name].Description()), " ")
 		if desc == "" {
 			desc = "暂无介绍"
 		}
-		fmt.Fprintf(&md, "| %02d | **%s** | %s |\n", i+1, strings.ReplaceAll(name, "|", "\\|"), strings.ReplaceAll(desc, "|", "\\|"))
+		fmt.Fprintf(&md, "| %02d | **%s** | %s | %s |\n", i+1, strings.ReplaceAll(name, "|", "\\|"), pluginStatus(ctx, plugins[name]), strings.ReplaceAll(desc, "|", "\\|"))
 	}
 	return md.String()
 }
