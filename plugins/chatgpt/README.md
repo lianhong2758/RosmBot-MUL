@@ -38,3 +38,12 @@ QQ 和 OneBot V11 主人在普通对话（如 `// 查询天气`）中可直接�
 沙盒位于 `data/chatgpt/sandbox/<会话摘要>/`，按平台、机器人、房间及用户分开。每次读取最多 32 KiB，每次列目录最多 128 项。每个沙盒最多新建 128 个文本文件，每份最多 32 KiB。沙盒文件持久保留。目录须由部署者控制，不要放入硬链接、设备、挂载点或不可信文件。Local 网页身份可自行填写，仅用于测试，不能获得本机权限，也不要用来存放私密数据。
 
 本机工具只读，不提供删除、覆盖、执行命令或网络共享路径。主人身份由适配器的 Master 配置决定，群主和管理员身份不足以授权。应确保 OneBot 连接只接受可信上游。沙盒是 ChatGPT 内置文件工具的应用层限制，不隔离其他 Go 插件或外部进程。MCP 支持 `stdio` 和 `streamable_http`，只实现工具发现与调用。`//工具` 仅对可信主人开放，`MasterOnly=false` 也不放宽。扩展可能拥有宿主机权限，请只配置可信服务并通过 `AllowedTools`、`Tools.LocalAllow` 限制工具。
+
+## 内置 MCP
+
+基于 Go MCP SDK v1.9.1 的 examples/server/memory 和 examples/server/sequentialthinking 改编，许可见 internal/builtin/LICENSE。进程内运行，无需配置 MCPServers 或安装 Go。默认随 Tools.Enabled 启用。显式配置的同名服务优先。
+
+- `// 请记住项目 A 的主题色是紫色`。Memory 的 9 个工具负责实体、关系和事实的增删与查询。首次写入后保存在 `data/chatgpt/memory/<身份摘要>.json`，为明文文件。重启和 `//reset` 不会清除长期记忆。
+- `// 用分步工具制定发布计划并记录进度`。SequentialThinking 的 3 个工具用于创建、更新和回顾任务。每个身份最多保留 128 个任务，重启清空。
+- 身份由平台、机器人 ID 和主人用户 ID 共同确定。同一身份跨房间共享，QQ 在不同场景返回不同 ID 时会隔离。群聊回复可能公开私聊保存的内容，勿存放敏感信息。
+- 在 Tools 下将 DisableMemory 或 DisableSequentialThinking 设为 true 可关闭对应的自动加载。修改后重启生效。

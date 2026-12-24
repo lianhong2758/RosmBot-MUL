@@ -133,6 +133,9 @@ func buildToolCatalog(ctx context.Context, caller *rosm.Ctx, cfg chatConfig) too
 		if !server.authorized(caller) {
 			continue
 		}
+		if server.Transport == "builtin" {
+			server.scope = ownerScope(caller)
+		}
 		timeout, cancel := context.WithTimeout(ctx, cfg.callTimeout())
 		peer, tools, err := externalMCP.tools(timeout, server)
 		cancel()

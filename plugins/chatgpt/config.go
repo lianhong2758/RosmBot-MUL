@@ -6,16 +6,19 @@ import (
 )
 
 type toolsConfig struct {
-	Enabled            bool
-	LocalAllow         []string
-	MaxRounds          int
-	MaxCalls           int
-	CallTimeoutSeconds int
-	TurnTimeoutSeconds int
+	Enabled                   bool
+	DisableMemory             bool
+	DisableSequentialThinking bool
+	LocalAllow                []string
+	MaxRounds                 int
+	MaxCalls                  int
+	CallTimeoutSeconds        int
+	TurnTimeoutSeconds        int
 }
 
 // MCPServerConfig 描述一个由部署者配置的 MCP 服务，修改后重启生效。
 type MCPServerConfig struct {
+	scope        string
 	Name         string
 	Transport    string
 	URL          string
@@ -71,6 +74,7 @@ func configSnapshot() chatConfig {
 	if cfg.Tools.TurnTimeoutSeconds <= 0 {
 		cfg.Tools.TurnTimeoutSeconds = 180
 	}
+	cfg.MCPServers = withBuiltins(cfg)
 	return cfg
 }
 

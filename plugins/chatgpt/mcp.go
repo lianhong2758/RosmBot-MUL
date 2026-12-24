@@ -18,7 +18,7 @@ import (
 )
 
 func (server MCPServerConfig) authorized(ctx *rosm.Ctx) bool {
-	return mcpTurn(ctx)
+	return mcpTurn(ctx) && (server.scope == "" || server.scope == ownerScope(ctx))
 }
 
 type mcpManager struct {
@@ -31,6 +31,7 @@ type mcpPeer struct {
 	gate     chan struct{}
 	config   MCPServerConfig
 	session  *mcp.ClientSession
+	builtin  *mcp.Server
 	done     chan struct{}
 	dirty    atomic.Bool
 	listed   time.Time
@@ -46,13 +47,14 @@ func (manager *mcpManager) tools(ctx context.Context, server MCPServerConfig) (*
 		manager.mu.Unlock()
 		return nil, nil, fmt.Errorf("MCP manager is closed")
 	}
-	peer := manager.peers[server.Name]
+	key := fmt.Sprintf("%q:%s", server.Name, server.scope)
+	peer := manager.peers[key]
 	if peer == nil {
 		if manager.peers == nil {
 			manager.peers = make(map[string]*mcpPeer)
 		}
 		peer = &mcpPeer{config: server, gate: make(chan struct{}, 1)}
-		manager.peers[server.Name] = peer
+		manager.peers[key] = peer
 	}
 	manager.mu.Unlock()
 	tools, err := peer.tools(ctx)
@@ -88,7 +90,23 @@ func (peer *mcpPeer) connect(ctx context.Context) error {
 		}
 	}
 	var transport mcp.Transport
+	var local *mcp.ServerSession
 	switch peer.config.Transport {
+	case "builtin":
+		if peer.builtin == nil {
+			server, err := newBuiltin(peer.config)
+			if err != nil {
+				return err
+			}
+			peer.builtin = server
+		}
+		clientSide, serverSide := mcp.NewInMemoryTransports()
+		ss, err := peer.builtin.Connect(context.Background(), serverSide, nil)
+		if err != nil {
+			return err
+		}
+		local = ss
+		transport = clientSide
 	case "stdio":
 		if peer.config.Command == "" {
 			return fmt.Errorf("stdio command is required")
@@ -132,6 +150,9 @@ func (peer *mcpPeer) connect(ctx context.Context) error {
 	})
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
+		if local != nil {
+			_ = local.Close()
+		}
 		return err
 	}
 	peer.session = session
