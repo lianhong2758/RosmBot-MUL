@@ -38,7 +38,7 @@ type chatConfig struct {
 }
 
 const defaultEffort = "minimal"
-const defaultBase = "https://aeroaxiom.space/v2"
+const defaultBase = "https://aeroaxiom.space/v1"
 
 var configMu sync.RWMutex
 var config = chatConfig{
