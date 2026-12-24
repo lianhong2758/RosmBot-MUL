@@ -14,8 +14,8 @@ var en = rosm.Register(rosm.Plugin{
 })
 
 func init() {
-	en.OnRex(`^/启用\s*(.*)`).NoAt().Suggest("/启用").Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
-		name := strings.TrimSpace(ctx.Arg(1))
+	en.OnCommand("启用").NoAt().Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
+		name := strings.TrimSpace(ctx.Text[len(ctx.Keyword):])
 		if _, ok := rosm.GetPlugins()[name]; !ok {
 			ctx.Send(message.Text("未找到插件: ", name))
 			return
@@ -27,8 +27,8 @@ func init() {
 		}
 		ctx.Send(message.Text(name, "已启用..."))
 	})
-	en.OnRex(`^/禁用\s*(.*)`).NoAt().Suggest("/禁用").Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
-		name := strings.TrimSpace(ctx.Arg(1))
+	en.OnCommand("禁用").NoAt().Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
+		name := strings.TrimSpace(ctx.Text[len(ctx.Keyword):])
 		if _, ok := rosm.GetPlugins()[name]; !ok {
 			ctx.Send(message.Text("未找到插件: ", name))
 			return

@@ -82,6 +82,6 @@ func renderUsage(p *rosm.PluginNode, status string) string {
 		}
 		fmt.Fprintf(&md, "## %s\n\n- %s\n\n", name, strings.Join(groups[name], "\n- "))
 	}
-	md.WriteString("---\n\n**全部插件**　/help　　 **切换插件**　/用法 插件名")
+	md.WriteString("---\n\n**全部插件**　help　　 **切换插件**　用法 插件名")
 	return md.String()
 }
