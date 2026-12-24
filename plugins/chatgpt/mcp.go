@@ -18,7 +18,7 @@ import (
 )
 
 func (server MCPServerConfig) authorized(ctx *rosm.Ctx) bool {
-	return extensionTurn(ctx)
+	return mcpTurn(ctx)
 }
 
 type mcpManager struct {

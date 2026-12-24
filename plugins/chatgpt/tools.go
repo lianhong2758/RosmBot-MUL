@@ -68,58 +68,60 @@ func buildToolCatalog(ctx context.Context, caller *rosm.Ctx, cfg chatConfig) too
 	}
 	// 不把能自行访问宿主机的插件函数、外部服务与沙盒工具混用。
 	addFileTools(caller, add)
-	if !extensionTurn(caller) {
+	if !mcpTurn(caller) {
 		return catalog
 	}
-	for _, tool := range localToolSnapshot() {
-		if !slices.Contains(cfg.Tools.LocalAllow, tool.Name) || !rosm.HasFunc(tool.Name) || tool.authorize(caller) != nil {
-			continue
-		}
-		add(toolRoute{
-			Definition: toolDefinition{Type: "function", Function: functionDefinition{Name: modelToolName("local", "", tool.Name), Description: tool.Description, Parameters: localSchema}},
-			Execute: func(ctx context.Context, caller *rosm.Ctx, arguments string) (toolResult, error) {
-				if err := tool.authorize(caller); err != nil {
-					return toolResult{}, err
-				}
-				var input struct {
-					Args []any `json:"args"`
-				}
-				decoder := json.NewDecoder(strings.NewReader(arguments))
-				decoder.DisallowUnknownFields()
-				if err := decoder.Decode(&input); err != nil {
-					return toolResult{}, fmt.Errorf("invalid args: %w", err)
-				}
-				if decoder.Decode(new(any)) != io.EOF || input.Args == nil {
-					return toolResult{}, fmt.Errorf("expected one object with args as a string array")
-				}
-				args := make([]string, len(input.Args))
-				for i, value := range input.Args {
-					text, ok := value.(string)
-					if !ok {
-						return toolResult{}, fmt.Errorf("args[%d] must be a string", i)
+	if extensionTurn(caller) {
+		for _, tool := range localToolSnapshot() {
+			if !slices.Contains(cfg.Tools.LocalAllow, tool.Name) || !rosm.HasFunc(tool.Name) || tool.authorize(caller) != nil {
+				continue
+			}
+			add(toolRoute{
+				Definition: toolDefinition{Type: "function", Function: functionDefinition{Name: modelToolName("local", "", tool.Name), Description: tool.Description, Parameters: localSchema}},
+				Execute: func(ctx context.Context, caller *rosm.Ctx, arguments string) (toolResult, error) {
+					if err := tool.authorize(caller); err != nil {
+						return toolResult{}, err
 					}
-					args[i] = text
-				}
-				if tool.Prepare != nil {
-					var err error
-					args, err = tool.Prepare(caller, args)
+					var input struct {
+						Args []any `json:"args"`
+					}
+					decoder := json.NewDecoder(strings.NewReader(arguments))
+					decoder.DisallowUnknownFields()
+					if err := decoder.Decode(&input); err != nil {
+						return toolResult{}, fmt.Errorf("invalid args: %w", err)
+					}
+					if decoder.Decode(new(any)) != io.EOF || input.Args == nil {
+						return toolResult{}, fmt.Errorf("expected one object with args as a string array")
+					}
+					args := make([]string, len(input.Args))
+					for i, value := range input.Args {
+						text, ok := value.(string)
+						if !ok {
+							return toolResult{}, fmt.Errorf("args[%d] must be a string", i)
+						}
+						args[i] = text
+					}
+					if tool.Prepare != nil {
+						var err error
+						args, err = tool.Prepare(caller, args)
+						if err != nil {
+							return toolResult{}, err
+						}
+					}
+					if err := ctx.Err(); err != nil {
+						return toolResult{}, err
+					}
+					values, err := rosm.CallFunc(tool.Name, args...)
 					if err != nil {
 						return toolResult{}, err
 					}
-				}
-				if err := ctx.Err(); err != nil {
-					return toolResult{}, err
-				}
-				values, err := rosm.CallFunc(tool.Name, args...)
-				if err != nil {
-					return toolResult{}, err
-				}
-				if err := ctx.Err(); err != nil {
-					return toolResult{}, err
-				}
-				return localResult(values)
-			},
-		})
+					if err := ctx.Err(); err != nil {
+						return toolResult{}, err
+					}
+					return localResult(values)
+				},
+			})
+		}
 	}
 	seen := make(map[string]bool)
 	for _, server := range cfg.MCPServers {

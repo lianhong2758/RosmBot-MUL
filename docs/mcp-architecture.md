@@ -73,7 +73,7 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 
 ## 5. ChatGPT 工具层
 
-[文件沙盒与工具权限](../plugins/chatgpt/README.md) 说明了各命令的访问范围。内置文件工具与扩展目录互斥。只有可信主人私聊发送 `//工具` 时才加载本地扩展和外部 MCP，`MasterOnly=false` 也无法解除这层限制。
+[文件沙盒与工具权限](../plugins/chatgpt/README.md) 说明了各命令的访问范围。内置文件工具与扩展目录互斥。QQ 和 OneBot 主人在私聊、群聊及频道的普通对话和 `//工具` 请求中可使用 MCP。本地扩展仅限主人私聊发送 `//工具`，`MasterOnly=false` 也无法解除这层限制。
 
 
 文件职责：

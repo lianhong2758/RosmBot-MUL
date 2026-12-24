@@ -26,17 +26,28 @@ const (
 var errAccess = errors.New("文件不可用或无权访问")
 
 // 本地调试页可自填用户 ID，定时重放也没有原始事件，二者都不授予本机权限。
-func trustedMaster(c *rosm.Ctx) bool {
-	if c == nil || c.Bot == nil || c.User.ID == "" || c.Raw == nil || !c.IsPrivate || !c.IsMaster() {
+func platformMaster(c *rosm.Ctx) bool {
+	if c == nil || c.Bot == nil || c.User.ID == "" || c.Raw == nil || !c.IsMaster() {
 		return false
 	}
 	switch c.Card().BotType {
 	case "QQ官方bot":
-		return c.PlatformType == "C2C_MESSAGE_CREATE" || c.PlatformType == "DIRECT_MESSAGE_CREATE"
+		switch c.PlatformType {
+		case "C2C_MESSAGE_CREATE", "DIRECT_MESSAGE_CREATE", "GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE", "AT_MESSAGE_CREATE", "MESSAGE_CREATE":
+			return true
+		}
 	case "OneBot V11":
-		return c.PlatformType == "private"
+		return c.PlatformType == "private" || c.PlatformType == "group" || c.PlatformType == "guild"
 	}
 	return false
+}
+
+func trustedMaster(c *rosm.Ctx) bool {
+	return platformMaster(c) && c.IsPrivate && (c.PlatformType == "private" || c.PlatformType == "C2C_MESSAGE_CREATE" || c.PlatformType == "DIRECT_MESSAGE_CREATE")
+}
+
+func mcpTurn(c *rosm.Ctx) bool {
+	return platformMaster(c) && !strings.HasPrefix(c.Text, "//文件 ") && !strings.HasPrefix(c.Text, "//本机 ")
 }
 
 func extensionTurn(c *rosm.Ctx) bool {
