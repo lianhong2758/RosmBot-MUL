@@ -91,7 +91,7 @@ func setModel(ctx *rosm.Ctx) {
 	}
 	switch level {
 	case "默认", "auto", "default", "":
-		level = "minimal"
+		level = "none"
 	case "关闭", "无":
 		level = "none"
 	case "最低", "mini":
