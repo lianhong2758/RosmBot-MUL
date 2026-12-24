@@ -37,13 +37,16 @@ func ownerScope(c *rosm.Ctx) string {
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
+func memoryPath(scope string) string {
+	return filepath.Join("data", "chatgpt", "memory", scope+".json")
+}
 func newBuiltin(cfg MCPServerConfig) (*mcp.Server, error) {
 	if cfg.scope == "" {
 		return nil, fmt.Errorf("missing MCP owner")
 	}
 	switch cfg.Name {
 	case "memory":
-		return memory.New(filepath.Join("data", "chatgpt", "memory", cfg.scope+".json")), nil
+		return memory.New(memoryPath(cfg.scope)), nil
 	case "sequentialthinking":
 		return sequentialthinking.New(), nil
 	default:

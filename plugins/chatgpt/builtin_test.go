@@ -43,6 +43,9 @@ func TestBuiltinMCP(t *testing.T) {
 		if e != nil || !strings.Contains(r.Text, `"isError":false`) {
 			t.Fatalf("%s %v %s", tool, e, r.Text)
 		}
+		if server == "sequentialthinking" && r.TaskID != "demo" {
+			t.Fatalf("missing task ID: %s %s", tool, r.Text)
+		}
 		return r.Text
 	}
 	call("memory", "create_entities", `{"entities":[{"name":"test","entityType":"project","observations":["violet"]}]}`)
@@ -50,6 +53,22 @@ func TestBuiltinMCP(t *testing.T) {
 	call("sequentialthinking", "continue_thinking", `{"sessionId":"demo","thought":"verify build"}`)
 	if !strings.Contains(call("sequentialthinking", "review_thinking", `{"sessionId":"demo"}`), "verify build") {
 		t.Fatal("review")
+	}
+	if !strings.Contains(contextPrompt(c, cfg, nil, "test"), "violet") {
+		t.Fatal("group auto recall")
+	}
+	c.User.ID = "guest"
+	if contextPrompt(c, cfg, nil, "test") != "test" {
+		t.Fatal("guest group recall")
+	}
+	c.User.ID = "a"
+	c.PlatformType = "guild"
+	if contextPrompt(c, cfg, nil, "test") != "test" {
+		t.Fatal("guild auto recall")
+	}
+	c.PlatformType = "group"
+	if !strings.Contains(contextPrompt(c, cfg, []turnPair{{taskID: "demo"}}, "continue"), "demo") {
+		t.Fatal("task context")
 	}
 	if err := CloseMCP(); err != nil {
 		t.Fatal(err)
@@ -61,7 +80,16 @@ func TestBuiltinMCP(t *testing.T) {
 	if !strings.Contains(call("memory", "search_nodes", `{"query":"test"}`), "violet") {
 		t.Fatal("restart")
 	}
+	if !strings.Contains(contextPrompt(c, cfg, nil, "what is test?"), "violet") {
+		t.Fatal("private recall")
+	}
+	if contextPrompt(c, cfg, nil, "weather") != "weather" {
+		t.Fatal("irrelevant recall")
+	}
 	c.User.ID = "b"
+	if contextPrompt(c, cfg, nil, "test") != "test" {
+		t.Fatal("memory leaked")
+	}
 	if _, err := routes[modelToolName("mcp", "memory", "read_graph")].Execute(t.Context(), c, "{}"); err == nil {
 		t.Fatal("cross-owner access")
 	}

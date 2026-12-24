@@ -204,7 +204,14 @@ func (peer *mcpPeer) call(ctx context.Context, name string, args json.RawMessage
 		peer.session = nil
 		return toolResult{}, err
 	}
-	return mcpResult(result)
+	out, err := mcpResult(result)
+	if err == nil && !result.IsError && peer.config.Transport == "builtin" && peer.config.Name == "sequentialthinking" {
+		data, _ := result.StructuredContent.(map[string]any)
+		if id, ok := data["sessionId"].(string); ok && len(id) <= 256 {
+			out.TaskID = id
+		}
+	}
+	return out, err
 }
 
 func mcpResult(result *mcp.CallToolResult) (toolResult, error) {

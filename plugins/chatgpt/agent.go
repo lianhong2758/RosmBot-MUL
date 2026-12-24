@@ -13,6 +13,7 @@ import (
 type agentResult struct {
 	Messages []chatMessage
 	Reply    string
+	TaskID   string
 	Usage    chatUsage
 }
 
@@ -79,6 +80,9 @@ func runWithCatalog(ctx context.Context, caller *rosm.Ctx, messages []chatMessag
 			if callErr != nil {
 				data, _ := json.Marshal(map[string]any{"error": callErr.Error()})
 				output = toolResult{Text: string(data)}
+			}
+			if output.TaskID != "" {
+				result.TaskID = output.TaskID
 			}
 			if caller != nil && caller.Bot != nil {
 				for _, image := range output.Images {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
@@ -17,7 +18,7 @@ const (
 	historyTTL      = 15 * time.Minute
 )
 
-type turnPair struct{ question, answer string }
+type turnPair struct{ question, answer, taskID string }
 type historyID struct {
 	model, effort, preset string
 	content               [32]byte
@@ -70,16 +71,35 @@ func (c *historyStore) get(key rosm.SessionKey, id historyID) []turnPair {
 	return nil
 }
 
-func (c *historyStore) save(key rosm.SessionKey, id historyID, old []turnPair, q, a string) {
-	left := maxSessionBytes - len(q) - len(a)
-	if left < 0 {
-		c.reset(key)
-		return
+// 限制单轮占用，首尾均保留，避免切开 UTF-8 字符。
+func historyExcerpt(s string, limit int) string {
+	if len(s) <= limit {
+		return strings.Clone(s)
 	}
+	const gap = "…[已裁剪]…"
+	left := (limit - len(gap)) / 2
+	right := len(s) - left
+	for left > 0 && !utf8.RuneStart(s[left]) {
+		left--
+	}
+	for right < len(s) && !utf8.RuneStart(s[right]) {
+		right++
+	}
+	return s[:left] + gap + s[right:]
+}
+
+func (c *historyStore) save(key rosm.SessionKey, id historyID, old []turnPair, q, a, taskID string) {
+	if taskID == "" && len(old) > 0 {
+		taskID = old[len(old)-1].taskID
+	}
+	const budget = maxSessionBytes / 2
+	q = historyExcerpt(q, max(budget/2, budget-len(a)))
+	a = historyExcerpt(a, budget-len(q))
+	left := maxSessionBytes - len(q) - len(a) - len(taskID)
 	start := len(old)
 	for start > 0 && len(old)-start < maxTurns-1 {
 		t := old[start-1]
-		left -= len(t.question) + len(t.answer)
+		left -= len(t.question) + len(t.answer) + len(t.taskID)
 		if left < 0 {
 			break
 		}
@@ -87,7 +107,7 @@ func (c *historyStore) save(key rosm.SessionKey, id historyID, old []turnPair, q
 	}
 	turns := make([]turnPair, len(old)-start+1)
 	copy(turns, old[start:])
-	turns[len(turns)-1] = turnPair{strings.Clone(q), strings.Clone(a)}
+	turns[len(turns)-1] = turnPair{q, a, taskID}
 	c.Lock()
 	defer c.Unlock()
 	c.remove(c.items[key])

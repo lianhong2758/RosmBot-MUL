@@ -252,7 +252,7 @@ func (store *SessionStore) StartThinking(ctx context.Context, _ *mcp.CallToolReq
 
 	store.SetSession(session)
 
-	return &mcp.CallToolResult{
+	return &mcp.CallToolResult{StructuredContent: map[string]any{"sessionId": sessionID},
 		Content: []mcp.Content{
 			&mcp.TextContent{
 				Text: fmt.Sprintf("Started thinking session '%s' for problem: %s\nEstimated steps: %d\nReady for your first thought.",
@@ -281,7 +281,7 @@ func (store *SessionStore) ContinueThinking(ctx context.Context, req *mcp.CallTo
 			return nil, nil, err
 		}
 
-		return &mcp.CallToolResult{
+		return &mcp.CallToolResult{StructuredContent: map[string]any{"sessionId": args.SessionID},
 			Content: []mcp.Content{
 				&mcp.TextContent{
 					Text: fmt.Sprintf("Revised step %d in session '%s':\n%s",
@@ -323,7 +323,7 @@ func (store *SessionStore) ContinueThinking(ctx context.Context, req *mcp.CallTo
 		// Save the branch session
 		store.SetSession(branchSession)
 
-		return &mcp.CallToolResult{
+		return &mcp.CallToolResult{StructuredContent: map[string]any{"sessionId": branchID},
 			Content: []mcp.Content{
 				&mcp.TextContent{
 					Text: fmt.Sprintf("Created branch '%s' from session '%s'. You can now continue thinking in either session.",
@@ -379,7 +379,7 @@ func (store *SessionStore) ContinueThinking(ctx context.Context, req *mcp.CallTo
 		return nil, nil, err
 	}
 
-	return &mcp.CallToolResult{
+	return &mcp.CallToolResult{StructuredContent: map[string]any{"sessionId": args.SessionID},
 		Content: []mcp.Content{
 			&mcp.TextContent{
 				Text: fmt.Sprintf("Session '%s' - %s:\n%s%s",
@@ -417,7 +417,7 @@ func (store *SessionStore) ReviewThinking(ctx context.Context, req *mcp.CallTool
 		fmt.Fprintf(&review, "%d. %s%s\n", i+1, thought.Content, status)
 	}
 
-	return &mcp.CallToolResult{
+	return &mcp.CallToolResult{StructuredContent: map[string]any{"sessionId": args.SessionID},
 		Content: []mcp.Content{
 			&mcp.TextContent{
 				Text: review.String(),

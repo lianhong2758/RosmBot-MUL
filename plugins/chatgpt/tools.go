@@ -18,6 +18,7 @@ import (
 
 type toolResult struct {
 	Text   string
+	TaskID string
 	Images [][]byte
 }
 
