@@ -33,6 +33,7 @@ func init() {
 		Name:        "chatgpt",
 		Description: "与 AI 连续对话，管理预设并调用工具",
 		Help:        "- //reset\n- //文件 操作说明\n机器人主人权限:\n- //本机 绝对路径 操作说明（私聊）\n- //工具 操作说明（MCP 也可在普通对话中调用）",
+		DataFolder:  "chatgpt",
 		SettingsDB:  "chatgpt.db",
 		Config:      &config,
 	})

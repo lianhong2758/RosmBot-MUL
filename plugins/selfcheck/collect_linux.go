@@ -23,7 +23,9 @@ func volumes() []capacity {
 		if !ok || len(f) < 6 || len(r) < 2 || seen[f[2]] {
 			continue
 		}
-		if r[0] == "squashfs" || r[0] == "iso9660" || !(strings.HasPrefix(r[1], "/dev/") || r[0] == "zfs" || r[0] == "overlay" && f[4] == "/") {
+		fsType, source := r[0], r[1]
+		local := strings.HasPrefix(source, "/dev/") || fsType == "zfs" || (fsType == "overlay" && f[4] == "/")
+		if !local || fsType == "squashfs" || fsType == "iso9660" {
 			continue
 		}
 		path := strings.NewReplacer("\\040", " ", "\\011", "\t", "\\012", "\n", "\\134", "\\").Replace(f[4])

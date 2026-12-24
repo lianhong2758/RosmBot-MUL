@@ -34,7 +34,7 @@ type Plugin struct {
 	DefaultOff  bool   //是否默认禁用
 	Help        string
 	Name        string
-	DataFolder  string //"data/xxx/"+
+	DataFolder  string // 相对 data 的目录名，留空时不创建插件目录
 	Config      any
 }
 

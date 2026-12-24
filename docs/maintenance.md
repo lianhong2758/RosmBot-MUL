@@ -60,7 +60,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 
 ### 插件配置
 
-`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时使用插件名。已有插件改名时应显式指定旧目录。`p.Folder()` 返回带尾部分隔符的路径。
+`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时不创建插件目录，`p.Folder()` 返回空字符串。使用 `Config` 或独立 `SettingsDB` 时须显式指定 `DataFolder`，此时 `p.Folder()` 返回带尾部分隔符的路径。
 
 - `p.LoadConfig()` 把文件字段合并到当前配置。解析失败时保留原值。`p.SaveConfig()` 先写临时文件，再替换配置。两者都返回错误，并发读写时由插件持锁。
 - `data/echo/config.json` 管理 `Font` 和 `Width`，默认宽度为 850。`data/time/config.json` 的 `AskTimeoutSeconds` 默认 60 秒。`data/图片/config.json` 统一配置 `Referer` 和 `Sources`，别名共用同一来源。修改后重启生效。

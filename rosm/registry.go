@@ -38,14 +38,13 @@ func (r *Registry) Register(meta Plugin) *PluginNode {
 	if r.frozen || r.plugins[p.meta.Name] != nil {
 		panic("rosm: late or duplicate registration: " + p.meta.Name)
 	}
-	if meta.DataFolder == "" {
-		p.meta.DataFolder = meta.Name
-	}
-	if !filepath.IsLocal(p.meta.DataFolder) {
-		panic("rosm: invalid data folder for " + meta.Name)
+	if meta.DataFolder != "" {
+		if !filepath.IsLocal(meta.DataFolder) {
+			panic("rosm: invalid data folder for " + meta.Name)
+		}
+		p.meta.DataFolder = filepath.ToSlash(filepath.Join("data", meta.DataFolder)) + "/"
 	}
 	p.registry = r
-	p.meta.DataFolder = filepath.ToSlash(filepath.Join("data", p.meta.DataFolder)) + "/"
 	r.plugins[p.meta.Name] = p
 	r.ordered = append(r.ordered, p)
 	return p
