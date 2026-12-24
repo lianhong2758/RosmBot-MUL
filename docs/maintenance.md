@@ -56,21 +56,36 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 
 ## 4. 维护插件
 
-导入时只做注册。用 `OnStart` 打开资源，`OnClose` 释放资源。`PluginData.Config` 可传入带默认值的结构体指针。设置 `DataFolder` 后，引擎按 `data/<目录>/config.json` 加载它。初始化后注册表被冻结，新增插件应重新构建并启动。
+用 `rosm.Register(rosm.Plugin{...})` 声明插件，返回的 `*rosm.PluginNode` 负责注册指令、管理配置与生命周期。导入时只做注册。用 `OnStart` 打开资源，`OnClose` 释放资源。初始化后注册表被冻结，新增插件应重新构建并启动。
+
+### 插件配置
+
+`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时使用插件名。已有插件改名时应显式指定旧目录。`p.Folder()` 返回带尾部分隔符的路径。
+
+- `p.LoadConfig()` 把文件字段合并到当前配置。解析失败时保留原值。`p.SaveConfig()` 先写临时文件，再替换配置。两者都返回错误，并发读写时由插件持锁。
+- `data/echo/config.json` 管理 `Font` 和 `Width`，默认宽度为 850。`data/time/config.json` 的 `AskTimeoutSeconds` 默认 60 秒。`data/图片/config.json` 统一配置 `Referer` 和 `Sources`，别名共用同一来源。修改后重启生效。
+- AI 正文含 Markdown 格式或超过 200 个 Unicode 码点时，`ctx.SendMarkdownImage` 调用 `echo.draw.mdnf`，返回 PNG 字节。消息绘制禁用嵌入图片加载，绘制或发送失败则回退到文本。token 统计不参与阈值判断。
+
+### 匹配与帮助
 
 - `OnWord` 通过字典精确查找，同一关键词保留最后注册的处理器。正则和事件在各自阶段按优先级从小到大执行，优先级相同时保留注册顺序。
-- `OnMessage`、`OnWord`、`OnRex` 默认阻断。需要继续匹配时使用 `SetBlock(false)`。只允许主人使用的指令加 `Require(rosm.Master)`。
+- `OnMessage`、`OnWord`、`OnCommand`、`OnRex` 默认阻断。需要继续匹配时使用 `Block(false)`。只允许主人使用的指令加 `Require(rosm.Master)`。
 - 使用 `ctx.Send(message.Text("收到"))` 回复。`ctx.SendCustom` 用于平台特有请求。返回值中 `code` 为 `"0"` 表示成功，`id` 为平台消息 ID。跨房间发送时创建新上下文，避免修改原始事件。
+
+- `OnCommand` 按 `CmdStar` 建立独立索引，位于 `OnWord` 之后、`OnRex` 之前。`ctx.Keyword` 包含前缀，`ctx.Arg(0)` 保留全文，`ctx.Arg(1)` 起按空白分词。需要保留正文空格、换行或支持无空格参数时使用 `OnRex`。
+- `Usage` 和 `Description` 提供参数说明和功能描述。`p.Commands()` 返回帮助快照，供 `/用法` 使用。`/help` 只展示插件名称和 `Plugin.Description`，缺少简介时显示“暂无介绍”。`Plugin.Help` 可补充特殊语法。`Hidden()` 从自动帮助和纠错中隐藏指令，权限仍需单独设置。
+- 使用 `Private()`、`Group()`、`AtMe()`、`NoAt()`、`AtCount(n)` 简化条件。`Priority(n)` 设置事件和正则优先级。
 
 ### 指令纠错与权限提示
 
-`OnWord` 自动加入纠错候选。正则指令通过 `Suggest` 列出实际支持的指令名，保留前缀，省略参数。例如：
+`OnWord` 和 `OnCommand` 自动提供纠错候选。正则指令通过 `Suggest` 列出实际支持的指令名，保留前缀，省略参数。
 
 ```go
-en.OnRex(`^/设置模型\s+(\S+)$`).
+en.OnCommand("设置模型").
     Require(rosm.Master).
-    Guard(rosm.NoAtForOther()).
-    Suggest("/设置模型").
+    NoAt().
+    Usage("<模型名> [思考等级]").
+    Description("设置当前房间的模型").
     Handle(setModel)
 ```
 
@@ -80,7 +95,7 @@ en.OnRex(`^/设置模型\s+(\S+)$`).
 
 ### 事件与参数
 
-通过 `ctx.Text`、`ctx.Message`、`ctx.User`.ID、`ctx.MessageID`、`ctx.GroupID`、`ctx.GuildID` 和 `ctx.ReplyID` 读取事件。适配器用 `rosm.NewCtx(bot, event)` 创建上下文，收到消息时调用 `ctx.Dispatch()`。内部重放用 `ctx.RunWord()`。
+通过 `ctx.Text`、`ctx.Message`、`ctx.User.ID`、`ctx.MessageID`、`ctx.GroupID`、`ctx.GuildID` 和 `ctx.ReplyID` 读取事件。适配器用 `rosm.NewCtx(bot, event)` 创建上下文，收到消息时调用 `ctx.Dispatch()`。内部重放用 `ctx.RunWord()`。
 
 正则匹配的 `ctx.Arg(0)` 是完整匹配，捕获组从 1 开始。`ctx.Arg`、ArgInt、ArgInt64、ArgFloat64 和 ArgBool 在越界或转换失败时返回零值。若需要区分非法输入和数字零，请自行解析原字符串。
 
@@ -95,7 +110,7 @@ OB11 提取回复 ID 并跳过前导空白后，只识别一次开头的机器�
 正文每个 At 按出现顺序生成一个 [at]，对应 `ctx.AtList` 中的一个目标。重复目标和正文里的机器人均保留。`ctx.At(0)` 取第一个目标，越界返回空字符串。全体成员的目标是 "all"，仅允许单个用户时需明确排除。普通文本中的 [at] 会转义。匹配时保留正文中的空白，正则可使用 \s* 处理平台插入的空格。
 
 ```go
-en.OnRex(`^查询\s*\[at\]\s*$`).SetRule(rosm.OnlyAtN(1)).Handle(func(ctx *rosm.Ctx) {
+en.OnRex(`^查询\s*\[at\]\s*$`).AtCount(1).Handle(func(ctx *rosm.Ctx) {
     uid := ctx.At(0)
     if uid == "all" || uid == "" { return }
     ctx.Send(message.Text("用户 ID：", uid))

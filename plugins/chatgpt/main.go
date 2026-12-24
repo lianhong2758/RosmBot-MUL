@@ -3,6 +3,7 @@ package chatgpt
 import (
 	"context"
 	"errors"
+	"fmt"
 	"hash/fnv"
 	"os"
 	"strings"
@@ -28,24 +29,18 @@ func lockSession(key rosm.SessionKey) func() {
 }
 
 func init() {
-	en := rosm.Register(&rosm.PluginData{
-		Name: "chatgpt",
-		Help: "- // [对话内容]\n- //reset\n- //文件 操作说明\n" +
-			"主人权限:\n- //本机 绝对路径 操作说明（私聊）\n- //工具 操作说明（私聊）\n" +
-			"- 获取模型列表\n- 设置模型 模型名 [思考等级]\n" +
-			"- 设置OpenAI apikey xxx\n" +
-			"- 添加预设 名称 内容\n- 删除预设 名称\n" +
-			"- 设置预设 名称\n- 删除本群预设\n" +
-			"- 查看预设 名称或列表",
-		DataFolder: "chatgpt",
-		SettingsDB: "chatgpt.db",
-		Config:     &config,
+	en := rosm.Register(rosm.Plugin{
+		Name:        "chatgpt",
+		Description: "与 AI 连续对话，管理预设并调用工具",
+		Help:        "- //reset\n- //文件 操作说明\n机器人主人权限:\n- //本机 绝对路径 操作说明（私聊）\n- //工具 操作说明（私聊）",
+		SettingsDB:  "chatgpt.db",
+		Config:      &config,
 	})
 
 	var presets presetStore
 	var stopCleanup func()
 	en.OnStart(func() error {
-		dir := en.DataFolder + "preset"
+		dir := en.Folder() + "preset"
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return err
 		}
@@ -63,7 +58,7 @@ func init() {
 		stopCleanup()
 		return errors.Join(presets.root.Close(), CloseMCP())
 	})
-	en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).Usage("// <内容>").Description("与 AI 对话").Handle(func(ctx *rosm.Ctx) {
 		args := ctx.AtText(ctx.Arg(1))
 		fileTurn := strings.HasPrefix(ctx.Text, "//文件 ")
 		privileged := strings.HasPrefix(ctx.Text, "//本机 ") || strings.HasPrefix(ctx.Text, "//工具 ")
@@ -122,18 +117,18 @@ func init() {
 		if !isolated {
 			cache.save(key, id, history, args, result.Reply)
 		}
-		ctx.Send(message.Reply(), message.Text(result.Reply, "\n本次消耗token: ", result.Usage.PromptTokens, "+", result.Usage.CompletionTokens, "=", result.Usage.TotalTokens))
+		sendAnswer(ctx, result.Reply, fmt.Sprintf("本次消耗token: %d+%d=%d", result.Usage.PromptTokens, result.Usage.CompletionTokens, result.Usage.TotalTokens))
 	})
 
-	en.OnRex(`^/?(?:获取|查看)模型列表\s*$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("获取模型列表", "查看模型列表", "/获取模型列表", "/查看模型列表").Handle(showModels)
-	en.OnRex(`^/?设置模型(?:\s+(\S+))?(?:\s+(\S+))?\s*$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("设置模型", "/设置模型").Handle(setModel)
-	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnCommand("获取模型列表", "查看模型列表").Require(rosm.Master).NoAt().Description("列出可用模型").Handle(showModels)
+	en.OnCommand("设置模型").Require(rosm.Master).NoAt().Usage("<模型名> [思考等级]").Description("设置当前房间的模型").Handle(setModel)
+	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).Require(rosm.Master).NoAt().Usage("设置 OpenAI apikey <密钥>").Handle(func(ctx *rosm.Ctx) {
 		configMu.Lock()
-		next := config
-		next.Apikey = strings.TrimSpace(ctx.Arg(1))
-		err := rosm.CreateConfig(en.DataFolder+"config.json", &next)
-		if err == nil {
-			config = next
+		previous := config.Apikey
+		config.Apikey = strings.TrimSpace(ctx.Arg(1))
+		err := en.SaveConfig()
+		if err != nil {
+			config.Apikey = previous
 		}
 		configMu.Unlock()
 		if err != nil {

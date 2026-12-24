@@ -9,7 +9,7 @@ import (
 )
 
 // LocalTool 为已经通过 rosm.RegisterFunc 公开的函数提供模型侧说明。
-// Plugin 对应 PluginData.Name；公共基础函数可以留空。
+// Plugin 对应 Plugin.Name；公共基础函数可以留空。
 type LocalTool struct {
 	Name        string
 	Description string

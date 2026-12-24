@@ -9,12 +9,11 @@ import (
 )
 
 func init() {
-	en := rosm.Register(&rosm.PluginData{
-		Name: "lc",
-		Help: "- 每日一题\n" +
-			"- rlc e/m/h",
+	en := rosm.Register(rosm.Plugin{
+		Name:        "lc",
+		Description: "查看力扣每日一题，按难度随机选题",
 	})
-	en.OnWord("每日一题", "/每日一题").Handle(func(ctx *rosm.Ctx) {
+	en.OnWord("每日一题").Handle(func(ctx *rosm.Ctx) {
 		err := GetCsrftoken()
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))
@@ -39,7 +38,7 @@ func init() {
 			"https://leetcode.cn/problems/"+titleSlug,
 		)))
 	})
-	en.OnRex(`^/?(?:rlc|随机lc)\s*([EeMmHh])?$`).Suggest("rlc", "/rlc", "随机lc", "/随机lc").Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/?(?:rlc|随机lc)\s*([EeMmHh])?$`).Suggest("rlc", "/rlc", "随机lc", "/随机lc").Usage("[e/m/h]").Handle(func(ctx *rosm.Ctx) {
 		/*
 			大概估计题库有3500+
 			其中会员题700+

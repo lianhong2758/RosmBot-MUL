@@ -67,8 +67,9 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 | --- | --- | --- |
 | `echo.font.get` | 字体名 | 字体路径 |
 | `echo.draw.md` | Markdown 正文，可依次追加字体路径、输出路径、宽度 | PNG 文件路径 |
+| `echo.draw.mdnf` | Markdown 正文 | 内存中的 PNG 字节（`[]byte`） |
 
-这两个函数由 `plugins/echo/functions.go` 注册，当前均未向模型开放。帮助菜单和用法图片由 `plugins/onplugin/render.go` 调用 `echo.draw.md` 生成。
+这三个函数由 `plugins/echo/functions.go` 注册，当前均未向模型开放。AI 回复、帮助菜单和用法图片通过 `ctx.SendMarkdownImage` 调用 `echo.draw.mdnf` 生成。
 
 ## 5. ChatGPT 工具层
 
@@ -104,7 +105,7 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 
 适配器校验字符串数组，拒绝缺失字段、null、其他字段和额外 JSON 值，然后调用 `rosm.CallFunc`。
 
-默认的 `Tools.LocalAllow` 为空。仅当函数已注册、具有 `LocalTool` 声明、列入白名单且当前用户有权限时，模型才可调用。其他插件工具通过 `LocalTool.Plugin` 关联 `PluginData.Name`，在生成目录及实际执行时检查目标插件的启用状态。
+默认的 `Tools.LocalAllow` 为空。仅当函数已注册、具有 `LocalTool` 声明、列入白名单且当前用户有权限时，模型才可调用。其他插件工具通过 `LocalTool.Plugin` 关联 `Plugin.Name`，在生成目录及实际执行时检查目标插件的启用状态。
 
 ### 5.2 让其他插件供 ChatGPT 调用
 

@@ -31,7 +31,7 @@ func (r *Registry) indexHints(prefixes []string) {
 	r.suggestions = nil
 	add := func(name string, m *Matcher) {
 		// 业务规则可能限流、读写状态或发消息，不能为了提示而试跑。
-		if m.customRules || strings.HasPrefix(name, "//") {
+		if m.info.Hidden || m.customRules || strings.HasPrefix(name, "//") {
 			return
 		}
 		prefix := r.commandPrefix(name)
@@ -43,8 +43,11 @@ func (r *Registry) indexHints(prefixes []string) {
 	for name, m := range r.words {
 		add(name, m)
 	}
+	for name, m := range r.commands {
+		add(name, m)
+	}
 	for _, m := range r.regexps {
-		for _, name := range m.hints {
+		for _, name := range m.info.Names {
 			add(name, m)
 		}
 	}
@@ -95,7 +98,7 @@ func (r *Registry) suggest(ctx *Ctx) []string {
 			continue
 		}
 		m := hint.matcher
-		if !m.permission.allowed(ctx) || !rulePass(ctx, m.guards...) {
+		if !m.info.Permission.allowed(ctx) || !rulePass(ctx, m.guards...) {
 			continue
 		}
 		if !m.PluginNode.bypass && !MatcherIsOn(m)(ctx) {

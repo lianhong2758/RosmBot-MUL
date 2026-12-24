@@ -41,7 +41,7 @@ func (d *Dispatcher) run(ctx *Ctx, kind EventType, incoming bool) (blocked bool)
 	if len(r.matchers) == 0 {
 		return false
 	}
-	ctx.on = PluginIsOn(r.plugins[boten.Name])(ctx)
+	ctx.on = PluginIsOn(r.response)(ctx)
 	if kind != "message" {
 		return runList(ctx, r.events[kind], kind) == MatchBlock
 	}
@@ -59,6 +59,16 @@ func (d *Dispatcher) run(ctx *Ctx, kind EventType, incoming bool) (blocked bool)
 			return true
 		case MatchContinue:
 			matched = true
+		}
+	}
+	if len(r.commands) > 0 {
+		if m := r.commands[commandName(ctx.Text)]; m != nil {
+			switch m.execute(ctx, "command") {
+			case MatchBlock:
+				return true
+			case MatchContinue:
+				matched = true
+			}
 		}
 	}
 	switch runList(ctx, r.regexps, "regexp") {
@@ -105,29 +115,33 @@ func runList(ctx *Ctx, list []*Matcher, kind string) MatchStatus {
 
 func (m *Matcher) execute(ctx *Ctx, kind string) MatchStatus {
 	ctx.MatchResult = MatchResult{}
-	if kind == "word" {
+	if m.kind == MatcherCommand {
+		ctx.Keyword = commandName(ctx.Text)
+		ctx.Match = append([]string{ctx.Text}, strings.Fields(ctx.Text[len(ctx.Keyword):])...)
+	}
+	if m.kind == MatcherWord {
 		ctx.Keyword = ctx.Text
 		ctx.Match = []string{ctx.Text}
 	}
 	p := m.PluginNode
 	managed := p.registry != nil && !p.bypass
 	passed := (!managed || ctx.on) && m.conditions(ctx) && (!managed || MatcherIsOn(m)(ctx))
-	if passed && !m.permission.allowed(ctx) {
+	if passed && !m.info.Permission.allowed(ctx) {
 		if m.kind != MatcherEvent && ctx.denied == "" {
-			ctx.denied = m.permission
+			ctx.denied = m.info.Permission
 		}
 		passed = false
 	}
 	debug := log.IsLevelEnabled(log.DebugLevel)
 	if debug {
-		log.Debugf("[rule] %s 类型=%s 通过=%t", m.PluginNode.Name, kind, passed)
+		log.Debugf("[rule] %s 类型=%s 通过=%t", m.PluginNode.meta.Name, kind, passed)
 	}
 	if !passed {
 		return MatchMiss
 	}
 	if debug {
 		start := time.Now()
-		defer func() { log.Debugf("[plugin] %s 类型=%s 耗时=%s", m.PluginNode.Name, kind, time.Since(start)) }()
+		defer func() { log.Debugf("[plugin] %s 类型=%s 耗时=%s", m.PluginNode.meta.Name, kind, time.Since(start)) }()
 	}
 	m.handler(ctx)
 	if m.block {

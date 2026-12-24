@@ -6,48 +6,29 @@ import (
 	"github.com/lianhong2758/RosmBot-MUL/tool/web"
 )
 
-const (
-	referer = "https://weibo.com/"
-	shouer  = "https://iw233.cn/api.php?sort=cat&referer"
-	baisi   = "https://api.iw233.cn/seapi.php?sort=bs"
-	heisi   = "https://api.iw233.cn/seapi.php?sort=hs"
-	siwa    = "https://api.iw233.cn/seapi.php?sort=hbs"
-	bizhi   = "https://iw233.cn/api.php?sort=iw233"
-	baimao  = "https://iw233.cn/api.php?sort=yin"
-	xing    = "https://iw233.cn/api.php?sort=xing"
-	sese    = "https://api.iw233.cn/seapi.php?sort=setu"
-	manghe  = "https://iw233.cn/api.php?sort=random"
-)
+type imageConfig struct {
+	Referer string
+	Sources map[string]string
+}
 
 func init() {
-	en := rosm.Register(&rosm.PluginData{
-		Name: "图片",
-		Help: "- /随机壁纸" + " | " + "兽耳" + " | " + "星空" + " | " + "白毛" + " | " + "我要涩涩" + " | " + "涩涩达咩" + " | " + "白丝" + "\n" +
-			"黑丝" + " | " + "丝袜" + " | " + "盲盒" + " | " + "开盲盒",
-	})
-	en.OnWord("随机壁纸", "兽耳", "星空", "白毛", "我要涩涩", "涩涩达咩", "白丝", "黑丝", "丝袜", "盲盒", "开盲盒").
-		Handle(func(ctx *rosm.Ctx) {
-			var url string
-			switch ctx.Text[1:] {
-			case "兽耳":
-				url = shouer
-			case "随机壁纸":
-				url = bizhi
-			case "白毛":
-				url = baimao
-			case "星空":
-				url = xing
-			case "我要涩涩", "涩涩达咩":
-				url = sese
-			case "白丝":
-				url = baisi
-			case "黑丝":
-				url = heisi
-			case "丝袜":
-				url = siwa
-			case "盲盒", "开盲盒":
-				url = manghe
-			default:
+	cfg := imageConfig{Referer: "https://weibo.com/", Sources: map[string]string{
+		"兽耳":   "https://iw233.cn/api.php?sort=cat&referer",
+		"随机壁纸": "https://iw233.cn/api.php?sort=iw233",
+		"白毛":   "https://iw233.cn/api.php?sort=yin",
+		"星空":   "https://iw233.cn/api.php?sort=xing",
+		"我要涩涩": "https://api.iw233.cn/seapi.php?sort=setu",
+		"白丝":   "https://api.iw233.cn/seapi.php?sort=bs",
+		"黑丝":   "https://api.iw233.cn/seapi.php?sort=hs",
+		"丝袜":   "https://api.iw233.cn/seapi.php?sort=hbs",
+		"盲盒":   "https://iw233.cn/api.php?sort=random",
+	}}
+	en := rosm.Register(rosm.Plugin{Name: "图片", Description: "按主题随机获取壁纸和图片", Config: &cfg})
+	register := func(source string, aliases ...string) {
+		en.OnWord(append([]string{source}, aliases...)...).Handle(func(ctx *rosm.Ctx) {
+			url := cfg.Sources[source]
+			if url == "" {
+				ctx.Send(message.Text("未配置图片来源"))
 				return
 			}
 			url2, err := web.GetRealURL(url)
@@ -55,11 +36,21 @@ func init() {
 				ctx.Send(message.Text("ERROR: ", err))
 				return
 			}
-			data, err := web.RequestDataWith(web.NewDefaultClient(), url2, "", referer, "", nil)
+			data, err := web.RequestDataWith(web.NewDefaultClient(), url2, "", cfg.Referer, "", nil)
 			if err != nil {
 				ctx.Send(message.Text("获取图片失败惹"))
 				return
 			}
 			ctx.Send(message.ImageByte(data))
 		})
+	}
+	register("随机壁纸")
+	register("兽耳")
+	register("白毛")
+	register("星空")
+	register("我要涩涩", "涩涩达咩")
+	register("白丝")
+	register("黑丝")
+	register("丝袜")
+	register("盲盒", "开盲盒")
 }

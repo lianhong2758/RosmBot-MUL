@@ -8,7 +8,7 @@ import (
 
 // 判断rule
 func (m *Matcher) RulePass(ctx *Ctx) bool {
-	return m.conditions(ctx) && m.permission.allowed(ctx)
+	return m.conditions(ctx) && m.info.Permission.allowed(ctx)
 }
 
 func (m *Matcher) conditions(ctx *Ctx) bool {

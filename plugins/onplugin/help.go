@@ -9,10 +9,10 @@ import (
 
 func init() {
 	// 插件管理绕过全局静默规则，菜单仍需单独检查。
-	en.OnWord("help", "帮助").Guard(rosm.NoAtForOther(), func(ctx *rosm.Ctx) bool {
+	en.OnWord("help", "帮助").NoAt().Guard(func(ctx *rosm.Ctx) bool {
 		return ctx.IsPrivate || ctx.IsAtMe || ctx.Card().BotType == "local"
-	}, rosm.PluginIsOn(rosm.GetBoten())).Handle(showMenu)
-	en.OnRex(`^/用法\s*(.*)`).Guard(rosm.NoAtForOther()).Suggest("/用法").Handle(showUsage)
+	}, (*rosm.Ctx).ResponseEnabled).Handle(showMenu)
+	en.OnRex(`^/用法\s*(.*)`).NoAt().Suggest("/用法").Usage("<插件名>").Handle(showUsage)
 }
 
 func showMenu(ctx *rosm.Ctx) { sendHelp(ctx, renderMenu(rosm.GetPlugins())) }
@@ -32,5 +32,5 @@ func showUsage(ctx *rosm.Ctx) {
 	if rosm.PluginIsOn(plugin)(ctx) {
 		status = "已启用"
 	}
-	sendHelp(ctx, renderUsage(name, status, plugin.Help))
+	sendHelp(ctx, renderUsage(plugin, status))
 }

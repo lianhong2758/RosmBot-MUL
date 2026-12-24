@@ -11,53 +11,77 @@ import (
 )
 
 func sendHelp(ctx *rosm.Ctx, md string) {
-	result, err := rosm.CallFunc("echo.draw.md", md)
-	if err == nil && len(result) > 0 {
-		if path, ok := result[0].(string); ok && path != "" {
-			if ctx.Send(message.Image("file://" + path))["code"] == "0" {
-				return
-			}
-		}
+	if !ctx.SendMarkdownImage(md) {
+		ctx.Send(message.Text(md))
 	}
-	ctx.Send(message.Text(md))
 }
 
-func commands(help string) []string {
-	var lines []string
-	for _, line := range strings.Split(help, "\n") {
-		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "- "))
-		if line != "" {
-			lines = append(lines, line)
-		}
-	}
-	if len(lines) == 0 {
-		return []string{"暂无使用说明"}
-	}
-	return lines
+func syntax(info rosm.CommandInfo) string {
+	return strings.TrimSpace(strings.Join(info.Names, "、") + " " + info.Usage)
 }
 
-func renderMenu(plugins map[string]*rosm.PluginData) string {
+func renderMenu(plugins map[string]*rosm.PluginNode) string {
 	var md strings.Builder
-	fmt.Fprintf(&md, "# RosmBot  ·  插件菜单\n\n> 共 %d 个插件　｜　查看详情请发送 ` /用法 插件名 `\n\n", len(plugins))
-	md.WriteString("| 序号 | 插件名称 | 指令示例 |\n| --- | --- | --- |\n")
+	fmt.Fprintf(&md, "# RosmBot  ·  插件介绍\n\n> 共 %d 个插件\n\n", len(plugins))
+	md.WriteString("| 序号 | 插件名称 | 功能简介 |\n| --- | --- | --- |\n")
 	for i, name := range slices.Sorted(maps.Keys(plugins)) {
-		example, _, _ := strings.Cut(commands(plugins[name].Help)[0], " | ")
-		fmt.Fprintf(&md, "| %02d | **%s** | `%s` |\n", i+1, name, example)
+		desc := strings.Join(strings.Fields(plugins[name].Description()), " ")
+		if desc == "" {
+			desc = "暂无介绍"
+		}
+		fmt.Fprintf(&md, "| %02d | **%s** | %s |\n", i+1, strings.ReplaceAll(name, "|", "\\|"), strings.ReplaceAll(desc, "|", "\\|"))
 	}
-	md.WriteString("\n**试一试**　/用法 插件管理")
 	return md.String()
 }
 
-func renderUsage(name, status, help string) string {
+func renderUsage(p *rosm.PluginNode, status string) string {
 	var md strings.Builder
-	fmt.Fprintf(&md, "# %s  ·  使用指南\n\n> 当前会话　｜　%s\n\n## 使用方法\n\n", name, status)
-	for _, line := range commands(help) {
-		if strings.HasSuffix(line, ":") || strings.HasSuffix(line, "：") {
-			fmt.Fprintf(&md, "## %s\n\n", strings.TrimRight(line, ":："))
+	fmt.Fprintf(&md, "# %s  ·  使用指南\n\n> 当前会话　｜　%s\n\n", p.Name(), status)
+	if desc := p.Description(); desc != "" {
+		md.WriteString(desc + "\n\n")
+	}
+
+	const general = "使用方法"
+	order := []string{general}
+	groups := make(map[string][]string)
+	add := func(group, entry string) {
+		if !slices.Contains(order, group) {
+			order = append(order, group)
+		}
+		groups[group] = append(groups[group], entry)
+	}
+	for _, info := range p.Commands() {
+		group := general
+		if info.Permission != "" {
+			group = string(info.Permission) + "权限"
+		}
+		entry := "`" + syntax(info) + "`"
+		if info.Description != "" {
+			entry += "　" + info.Description
+		}
+		add(group, entry)
+	}
+	group := general
+	for _, line := range strings.Split(p.Help(), "\n") {
+		line = strings.TrimPrefix(strings.TrimSpace(line), "- ")
+		if line == "" {
 			continue
 		}
-		fmt.Fprintf(&md, "- `%s`\n", line)
+		if strings.HasSuffix(line, ":") || strings.HasSuffix(line, "：") {
+			group = strings.TrimRight(line, ":：")
+			continue
+		}
+		add(group, "`"+line+"`")
 	}
-	md.WriteString("\n---\n\n**全部插件**　/help　　 **切换插件**　/用法 插件名")
+	if len(groups) == 0 {
+		md.WriteString("暂无使用说明\n")
+	}
+	for _, name := range order {
+		if len(groups[name]) == 0 {
+			continue
+		}
+		fmt.Fprintf(&md, "## %s\n\n- %s\n\n", name, strings.Join(groups[name], "\n- "))
+	}
+	md.WriteString("---\n\n**全部插件**　/help　　 **切换插件**　/用法 插件名")
 	return md.String()
 }

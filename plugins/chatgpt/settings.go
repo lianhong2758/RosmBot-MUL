@@ -85,7 +85,7 @@ func effortName(e string) string {
 
 func setModel(ctx *rosm.Ctx) {
 	id, level := ctx.Arg(1), strings.ToLower(ctx.Arg(2))
-	if !validModel(id) {
+	if len(ctx.Match) > 3 || !validModel(id) {
 		ctx.Send(message.Text("用法：设置模型 模型名 思考等级"))
 		return
 	}
@@ -117,6 +117,10 @@ func setModel(ctx *rosm.Ctx) {
 }
 
 func showModels(ctx *rosm.Ctx) {
+	if len(ctx.Match) > 1 {
+		ctx.Send(message.Text("用法：获取模型列表"))
+		return
+	}
 	s, err := loadSettings(ctx)
 	if err != nil {
 		ctx.Send(message.Text("读取模型设置失败：", err))
