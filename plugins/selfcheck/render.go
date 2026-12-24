@@ -47,28 +47,6 @@ func (s snapshot) markdown(at time.Time) string {
 	}
 	fmt.Fprintf(&b, "%d 逻辑核　·　CPU 温度 %s\n\n", runtime.NumCPU(), unit(s.Temperature, "°C"))
 	fmt.Fprintf(&b, "**CPU**　%s　%s\n\n", bar(s.Load), percent(s.Load))
-	b.WriteString("## 内存与存储\n\n| 资源 | 占用率 | 已用 / 总量 | 可用 |\n| --- | --- | ---: | ---: |\n")
-	row := func(name string, c capacity) {
-		if c.Total == 0 || c.Used > c.Total {
-			fmt.Fprintf(&b, "| %s | — | — | — |\n", name)
-			return
-		}
-		load := 100 * float64(c.Used) / float64(c.Total)
-		fmt.Fprintf(&b, "| %s | %s %.1f%% | %.2f / %.2f | %.2f |\n", name, bar(&load), load, float64(c.Used)/(1<<30), float64(c.Total)/(1<<30), float64(c.Total-c.Used)/(1<<30))
-	}
-	row("物理内存", s.RAM)
-	row("虚拟内存", s.Swap)
-	if len(s.Disks) == 0 {
-		row("本地卷", capacity{})
-	}
-	for i, d := range s.Disks {
-		row(fmt.Sprintf("本地卷 %02d", i+1), d)
-	}
-	swap := "Linux 交换空间"
-	if runtime.GOOS == "windows" {
-		swap = "Windows 分页文件"
-	}
-	fmt.Fprintf(&b, "\n容量单位为 GiB，虚拟内存按 %s 统计。\n\n", swap)
 	if len(s.GPUs) > 0 {
 		b.WriteString("## 图形处理器\n\n")
 		for i, g := range s.GPUs {
@@ -80,6 +58,28 @@ func (s snapshot) markdown(at time.Time) string {
 			}
 		}
 	}
+	b.WriteString("## 内存与存储\n\n| 资源 | 占用率 | 已用 / 总量 (GiB) | 可用 (GiB) |\n| --- | --- | ---: | ---: |\n")
+	row := func(name string, c capacity) {
+		if c.Total == 0 || c.Used > c.Total {
+			fmt.Fprintf(&b, "| %s | — | — | — |\n", name)
+			return
+		}
+		load := 100 * float64(c.Used) / float64(c.Total)
+		fmt.Fprintf(&b, "| %s | %s %.1f%% | %.2f / %.2f | %.2f |\n", name, bar(&load), load, float64(c.Used)/(1<<30), float64(c.Total)/(1<<30), float64(c.Total-c.Used)/(1<<30))
+	}
+	row("物理内存", s.RAM)
+	if runtime.GOOS == "windows" {
+		row("分页文件", s.Swap)
+	} else {
+		row("交换空间", s.Swap)
+	}
+	if len(s.Disks) == 0 {
+		row("本地卷", capacity{})
+	}
+	for i, d := range s.Disks {
+		row(fmt.Sprintf("本地卷 %02d", i+1), d)
+	}
+	b.WriteString("\n")
 	var stats runtime.MemStats
 	runtime.ReadMemStats(&stats)
 	names := adapter.ActivePlatforms()

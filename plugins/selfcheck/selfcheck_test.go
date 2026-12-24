@@ -23,7 +23,12 @@ func TestReport(t *testing.T) {
 		t.Fatal(md)
 	}
 	s.GPUs = []gpu{{Name: "demo", Load: number("12")}}
-	if !strings.Contains(s.markdown(time.Time{}), "12.0%") {
+	md = s.markdown(time.Time{})
+	gpuAt, memAt := strings.Index(md, "## 图形处理器"), strings.Index(md, "## 内存与存储")
+	if gpuAt < 0 || gpuAt >= memAt {
+		t.Fatal("GPU section must precede memory and storage")
+	}
+	if !strings.Contains(md, "12.0%") {
 		t.Fatal("missing GPU load")
 	}
 }
