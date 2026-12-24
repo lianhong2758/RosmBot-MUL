@@ -13,7 +13,7 @@ func init() {
 			"- 用markdown渲染",
 		DataFolder: "echo",
 	})
-	en.OnRex(`^复读([\s\S]*)`).SetBlock(true).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) { //正则的触发方式
+	en.OnRex(`^复读([\s\S]*)`).SetBlock(true).Require(rosm.Master).Handle(func(ctx *rosm.Ctx) { //正则的触发方式
 		segments := ctx.AtSegments(ctx.Arg(1))
 		// 复读不触发全体通知。
 		for i, seg := range segments {
@@ -23,16 +23,16 @@ func init() {
 		}
 		ctx.Send(segments...)
 	})
-	en.OnRex("^复纯(.*)").SetRule(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex("^复纯(.*)").Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		ctx.Send(message.Image("url://" + ctx.Arg(1)))
 	})
-	en.OnRex(`^解析([\s\S]*)$`).SetRule(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^解析([\s\S]*)$`).Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		m := ctx.SendCustom(ctx.Arg(1))
 		if m["code"] != "0" {
 			ctx.Send(message.Text("发送失败: ", m["state"]))
 		}
 	})
-	en.OnRex(`^用markdown渲染([\s\S]+)$`).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^用markdown渲染([\s\S]+)$`).Suggest("用markdown渲染").Handle(func(ctx *rosm.Ctx) {
 		r, err := rosm.CallFunc("echo.draw.md", ctx.AtText(ctx.Arg(1)))
 		if err != nil {
 			ctx.Send(message.Text("ERROR: ", err))

@@ -12,13 +12,15 @@ import (
 
 // Registry 仅在初始化前写入。按注册顺序构建索引，同优先级稳定排序。
 type Registry struct {
-	plugins  map[string]*PluginData
-	ordered  []*PluginData
-	matchers []*Matcher
-	words    map[string]*Matcher
-	events   map[EventType][]*Matcher
-	regexps  []*Matcher
-	frozen   bool
+	plugins     map[string]*PluginData
+	ordered     []*PluginData
+	matchers    []*Matcher
+	words       map[string]*Matcher
+	suggestions []commandHint
+	prefixes    []string
+	events      map[EventType][]*Matcher
+	regexps     []*Matcher
+	frozen      bool
 }
 
 func NewRegistry() *Registry { return &Registry{plugins: make(map[string]*PluginData)} }
@@ -72,6 +74,7 @@ func (r *Registry) build(prefixes []string) error {
 		sort(list)
 	}
 	sort(r.regexps)
+	r.indexHints(prefixes)
 	r.frozen = true
 	return nil
 }

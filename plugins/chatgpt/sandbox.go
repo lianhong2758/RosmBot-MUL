@@ -129,7 +129,12 @@ func fileAccess(c *rosm.Ctx, op string, q fileRequest) (toolResult, error) {
 
 func readEntry(stat func(string) (os.FileInfo, error), open func(string) (*os.File, error), op string, q fileRequest) (toolResult, error) {
 	info, err := stat(q.Path)
-	if err != nil || !(op == "file_list" && info.IsDir() || op == "file_read" && info.Mode().IsRegular()) {
+	if err != nil {
+		return toolResult{}, errAccess
+	}
+	canList := op == "file_list" && info.IsDir()
+	canRead := op == "file_read" && info.Mode().IsRegular()
+	if !canList && !canRead {
 		return toolResult{}, errAccess
 	}
 	f, err := open(q.Path)

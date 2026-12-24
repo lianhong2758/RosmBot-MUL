@@ -16,7 +16,7 @@ var en = rosm.Register(&rosm.PluginData{
 })
 
 func init() {
-	en.OnRex(`^/启用\s*(.*)`).SetRule(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/启用\s*(.*)`).Guard(rosm.NoAtForOther()).Suggest("/启用").Handle(func(ctx *rosm.Ctx) {
 		name := strings.TrimSpace(ctx.Arg(1))
 		if _, ok := rosm.GetPlugins()[name]; !ok {
 			ctx.Send(message.Text("未找到插件: ", name))
@@ -29,7 +29,7 @@ func init() {
 		}
 		ctx.Send(message.Text(name, "已启用..."))
 	})
-	en.OnRex(`^/禁用\s*(.*)`).SetRule(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/禁用\s*(.*)`).Guard(rosm.NoAtForOther()).Suggest("/禁用").Handle(func(ctx *rosm.Ctx) {
 		name := strings.TrimSpace(ctx.Arg(1))
 		if _, ok := rosm.GetPlugins()[name]; !ok {
 			ctx.Send(message.Text("未找到插件: ", name))
@@ -42,7 +42,7 @@ func init() {
 		}
 		ctx.Send(message.Text(name, "已禁用..."))
 	})
-	en.OnWord(`早安`).SetRule(rosm.OnlyOverAdministrator(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnWord(`早安`).Require(rosm.Administrator).Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		on := rosm.PluginIsOn(rosm.GetBoten())(ctx)
 		if !on {
 			err := rosm.PluginDB.InsertOff(rosm.GetBoten().Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), false)
@@ -56,7 +56,7 @@ func init() {
 			ctx.Send(message.Text("早安,", rosm.GetRandBotName(), "已经在认真工作了喵~"))
 		}
 	})
-	en.OnWord(`晚安`).SetRule(rosm.OnlyOverAdministrator(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnWord(`晚安`).Require(rosm.Administrator).Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		on := rosm.PluginIsOn(rosm.GetBoten())(ctx)
 		if on {
 			err := rosm.PluginDB.InsertOff(rosm.GetBoten().Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), true)

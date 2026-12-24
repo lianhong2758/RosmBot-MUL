@@ -59,8 +59,24 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 导入时只做注册。用 `OnStart` 打开资源，`OnClose` 释放资源。`PluginData.Config` 可传入带默认值的结构体指针。设置 `DataFolder` 后，引擎按 `data/<目录>/config.json` 加载它。初始化后注册表被冻结，新增插件应重新构建并启动。
 
 - `OnWord` 通过字典精确查找，同一关键词保留最后注册的处理器。正则和事件在各自阶段按优先级从小到大执行，优先级相同时保留注册顺序。
-- `OnMessage`、`OnWord`、`OnRex` 默认阻断。需要继续匹配时使用 `SetBlock(false)`。只允许主人使用的指令加 `SetRule(rosm.OnlyMaster())`。
+- `OnMessage`、`OnWord`、`OnRex` 默认阻断。需要继续匹配时使用 `SetBlock(false)`。只允许主人使用的指令加 `Require(rosm.Master)`。
 - 使用 `ctx.Send(message.Text("收到"))` 回复。`ctx.SendCustom` 用于平台特有请求。返回值中 `code` 为 `"0"` 表示成功，`id` 为平台消息 ID。跨房间发送时创建新上下文，避免修改原始事件。
+
+### 指令纠错与权限提示
+
+`OnWord` 自动加入纠错候选。正则指令通过 `Suggest` 列出实际支持的指令名，保留前缀，省略参数。例如：
+
+```go
+en.OnRex(`^/设置模型\s+(\S+)$`).
+    Require(rosm.Master).
+    Guard(rosm.NoAtForOther()).
+    Suggest("/设置模型").
+    Handle(setModel)
+```
+
+- `Require` 支持 `rosm.Master`、`rosm.Administrator` 和 `rosm.Owner`。指令匹配但权限不足时，框架说明所需权限。旧的 `SetRule(rosm.OnlyMaster())` 仍静默过滤。
+- `Guard` 只放无副作用的条件，纠错时也会检查。带 `SetRule` 或 `Limit` 的指令不参与纠错，避免触发业务操作或消耗额度。
+- 未被处理的入站消息最多收到三个可用指令名，需用户重新发送。无前缀时仅在私聊、唤醒机器人或本地适配器中匹配至少三个字符的指令。`//` 消息和 `RunWord` 重放不触发纠错。
 
 ### 事件与参数
 

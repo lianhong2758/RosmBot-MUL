@@ -180,7 +180,7 @@ func (e *Engine) dispatch(ctx *Ctx, kind EventType, incoming bool) bool {
 	if !ready {
 		return (kind == "message" && ctx.sendNext(AllMessage)) || ctx.sendNext(kind)
 	}
-	return e.dispatcher.run(ctx, kind)
+	return e.dispatcher.run(ctx, kind, incoming)
 }
 
 // 旧入口同步完成建表，注册账号不再依赖监听协程。

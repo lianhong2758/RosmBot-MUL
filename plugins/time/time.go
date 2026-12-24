@@ -44,7 +44,7 @@ func init() {
 			"- /删除指令xxx",
 		DataFolder: "time",
 	})
-	en.OnRex(`^/记录在(.*)的指令$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/记录在(.*)的指令$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		reply, err := ctx.Ask("发送想要记录的指令:", time.Minute)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
@@ -79,7 +79,7 @@ func init() {
 		registerJob(m.Key, id)
 		ctx.Send(message.Text("记录指令成功!"))
 	})
-	en.OnRex(`^/删除指令(.*)`).SetRule(rosm.OnlyMaster()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/删除指令(.*)`).Require(rosm.Master).Suggest("/删除指令").Handle(func(ctx *rosm.Ctx) {
 		// 允许往正在执行的 cron 中添加任务
 		jobsMu.Lock()
 		defer jobsMu.Unlock()

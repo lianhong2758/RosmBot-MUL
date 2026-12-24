@@ -3,8 +3,10 @@ package rosm
 
 import (
 	"runtime/debug"
+	"strings"
 	"time"
 
+	"github.com/lianhong2758/RosmBot-MUL/message"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -22,13 +24,14 @@ func (ctx *Ctx) RunWord() { ctx.engineOf().dispatch(ctx, "message", false) }
 
 func (ctx *Ctx) RunEvent(kind EventType) bool { return ctx.engineOf().dispatch(ctx, kind, false) }
 
-func (d *Dispatcher) run(ctx *Ctx, kind EventType) (blocked bool) {
+func (d *Dispatcher) run(ctx *Ctx, kind EventType, incoming bool) (blocked bool) {
 	defer func() {
 		if v := recover(); v != nil {
 			log.Errorf("[rosm] %s panic: %v\n%s", kind, v, debug.Stack())
 		}
 	}()
 	r := d.registry
+	ctx.denied = ""
 	if kind == "message" && ctx.sendNext(AllMessage) {
 		return true
 	}
@@ -67,7 +70,24 @@ func (d *Dispatcher) run(ctx *Ctx, kind EventType) (blocked bool) {
 	if matched {
 		return false
 	}
-	return ctx.sendNext(SurplusMessage) || runList(ctx, r.events[SurplusMessage], SurplusMessage) == MatchBlock
+	if ctx.sendNext(SurplusMessage) {
+		return true
+	}
+	if incoming && ctx.Bot != nil && ctx.on && ctx.denied != "" {
+		ctx.Send(message.Text("权限不足，该指令需要", string(ctx.denied), "权限。"))
+		return true
+	}
+	status = runList(ctx, r.events[SurplusMessage], SurplusMessage)
+	if status != MatchMiss {
+		return status == MatchBlock
+	}
+	if incoming && ctx.Bot != nil && ctx.on {
+		if suggestions := r.suggest(ctx); len(suggestions) > 0 {
+			ctx.Send(message.Text("你是不是想用：", strings.Join(suggestions, "、"), "？"))
+			return true
+		}
+	}
+	return false
 }
 
 func runList(ctx *Ctx, list []*Matcher, kind string) MatchStatus {
@@ -91,7 +111,13 @@ func (m *Matcher) execute(ctx *Ctx, kind string) MatchStatus {
 	}
 	p := m.PluginNode
 	managed := p.registry != nil && !p.bypass
-	passed := (!managed || ctx.on) && m.RulePass(ctx) && (!managed || MatcherIsOn(m)(ctx))
+	passed := (!managed || ctx.on) && m.conditions(ctx) && (!managed || MatcherIsOn(m)(ctx))
+	if passed && !m.permission.allowed(ctx) {
+		if m.kind != MatcherEvent && ctx.denied == "" {
+			ctx.denied = m.permission
+		}
+		passed = false
+	}
 	debug := log.IsLevelEnabled(log.DebugLevel)
 	if debug {
 		log.Debugf("[rule] %s 类型=%s 通过=%t", m.PluginNode.Name, kind, passed)

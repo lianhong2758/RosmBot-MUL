@@ -90,7 +90,8 @@ func (p *PluginData) OnWord(words ...string) *Matcher {
 
 // 注册一个消息事件响应器，匹配rex消息
 func (p *PluginData) OnRex(rex string) *Matcher {
-	m := p.OnMessage().SetRule(RexRule(rex))
+	m := p.OnMessage()
+	m.rules = append(m.rules, RexRule(rex))
 	m.kind = MatcherRegexp
 	return m
 }

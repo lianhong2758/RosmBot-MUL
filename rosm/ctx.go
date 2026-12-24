@@ -17,6 +17,7 @@ type Ctx struct {
 	engine *Engine
 	parent context.Context
 	state  sync.Map
+	denied Permission
 	on     bool
 }
 

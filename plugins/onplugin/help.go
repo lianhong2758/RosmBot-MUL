@@ -9,10 +9,10 @@ import (
 
 func init() {
 	// 插件管理绕过全局静默规则，菜单仍需单独检查。
-	en.OnWord("help", "帮助").SetRule(rosm.NoAtForOther(), func(ctx *rosm.Ctx) bool {
+	en.OnWord("help", "帮助").Guard(rosm.NoAtForOther(), func(ctx *rosm.Ctx) bool {
 		return ctx.IsPrivate || ctx.IsAtMe || ctx.Card().BotType == "local"
 	}, rosm.PluginIsOn(rosm.GetBoten())).Handle(showMenu)
-	en.OnRex(`^/用法\s*(.*)`).SetRule(rosm.NoAtForOther()).Handle(showUsage)
+	en.OnRex(`^/用法\s*(.*)`).Guard(rosm.NoAtForOther()).Suggest("/用法").Handle(showUsage)
 }
 
 func showMenu(ctx *rosm.Ctx) { sendHelp(ctx, renderMenu(rosm.GetPlugins())) }

@@ -125,9 +125,9 @@ func init() {
 		ctx.Send(message.Reply(), message.Text(result.Reply, "\n本次消耗token: ", result.Usage.PromptTokens, "+", result.Usage.CompletionTokens, "=", result.Usage.TotalTokens))
 	})
 
-	en.OnRex(`^/?(?:获取|查看)模型列表\s*$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(showModels)
-	en.OnRex(`^/?设置模型(?:\s+(\S+))?(?:\s+(\S+))?\s*$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(setModel)
-	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/?(?:获取|查看)模型列表\s*$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("获取模型列表", "查看模型列表", "/获取模型列表", "/查看模型列表").Handle(showModels)
+	en.OnRex(`^/?设置模型(?:\s+(\S+))?(?:\s+(\S+))?\s*$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("设置模型", "/设置模型").Handle(setModel)
+	en.OnRex(`^设置\s*OpenAI\s*apikey\s*(.*)$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
 		configMu.Lock()
 		next := config
 		next.Apikey = strings.TrimSpace(ctx.Arg(1))

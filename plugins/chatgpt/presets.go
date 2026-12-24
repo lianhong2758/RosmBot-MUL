@@ -23,7 +23,7 @@ func (p *presetStore) read(name string) (string, error) {
 }
 
 func (p *presetStore) register(en *rosm.PluginData) {
-	en.OnRex(`^(删除|添加)预设\s*(\S+)(?:\s+([\s\S]*))?$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^(删除|添加)预设\s*(\S+)(?:\s+([\s\S]*))?$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("删除预设", "添加预设").Handle(func(ctx *rosm.Ctx) {
 		modename := ctx.Arg(2)
 		content := ctx.Arg(3)
 		if ctx.Arg(1) == "添加" {
@@ -46,7 +46,7 @@ func (p *presetStore) register(en *rosm.PluginData) {
 		}
 		ctx.Send(message.Text("删除预设`", modename, "`成功"))
 	})
-	en.OnRex(`^设置预设\s*(\S+)\s*$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^设置预设\s*(\S+)\s*$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("设置预设").Handle(func(ctx *rosm.Ctx) {
 		presetName := ctx.Arg(1)
 		if info, err := p.root.Stat(presetName + ".txt"); err == nil && info.Mode().IsRegular() {
 			//记录预设名
@@ -59,14 +59,14 @@ func (p *presetStore) register(en *rosm.PluginData) {
 			ctx.Send(message.Text("设置预设`", presetName, "`失败: 预设不存在"))
 		}
 	})
-	en.OnRex(`^删除本群预设$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^删除本群预设$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("删除本群预设").Handle(func(ctx *rosm.Ctx) {
 		if err := updateSettings(ctx, func(s *roomSettings) { s.Preset = "" }); err != nil {
 			ctx.Send(message.Text("保存预设失败: ", err))
 			return
 		}
 		ctx.Send(message.Text("已清除当前房间预设"))
 	})
-	en.OnRex(`^查看预设\s*(\S+)$`).SetRule(rosm.OnlyMaster(), rosm.NoAtForOther()).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^查看预设\s*(\S+)$`).Require(rosm.Master).Guard(rosm.NoAtForOther()).Suggest("查看预设").Handle(func(ctx *rosm.Ctx) {
 		if ctx.Arg(1) == "列表" {
 			lists := []string{}
 			files, err := os.ReadDir(p.root.Name())

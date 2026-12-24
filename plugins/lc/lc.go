@@ -39,7 +39,7 @@ func init() {
 			"https://leetcode.cn/problems/"+titleSlug,
 		)))
 	})
-	en.OnRex(`^/?(?:rlc|随机lc)\s*([EeMmHh])?$`).Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/?(?:rlc|随机lc)\s*([EeMmHh])?$`).Suggest("rlc", "/rlc", "随机lc", "/随机lc").Handle(func(ctx *rosm.Ctx) {
 		/*
 			大概估计题库有3500+
 			其中会员题700+
