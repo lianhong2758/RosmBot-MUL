@@ -32,7 +32,6 @@ func init() {
 	en := rosm.Register(rosm.Plugin{
 		Name:        "chatgpt",
 		Description: "与 AI 连续对话，管理预设并调用工具",
-		Help:        "- //reset\n- //文件 操作说明\n机器人主人权限:\n- //本机 绝对路径 操作说明（私聊）\n- //工具 操作说明（MCP 也可在普通对话中调用）",
 		DataFolder:  "chatgpt",
 		SettingsDB:  "chatgpt.db",
 		Config:      &config,
@@ -59,7 +58,10 @@ func init() {
 		stopCleanup()
 		return errors.Join(presets.root.Close(), CloseMCP())
 	})
-	en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).Usage("// <内容>").Description("与 AI 对话").Handle(func(ctx *rosm.Ctx) {
+	chat := en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).
+		Usage("// <内容>", "//reset", "//文件 操作说明").Description("与 AI 对话").
+		UsageFor(rosm.Master, "//本机 绝对路径 操作说明（私聊）", "//工具 操作说明（MCP 也可在普通对话中调用）")
+	chat.Handle(func(ctx *rosm.Ctx) {
 		args := ctx.AtText(ctx.Arg(1))
 		fileTurn := strings.HasPrefix(ctx.Text, "//文件 ")
 		host := strings.HasPrefix(ctx.Text, "//本机 ")

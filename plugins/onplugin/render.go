@@ -2,7 +2,6 @@ package onplugin
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -23,8 +22,9 @@ func syntax(info rosm.CommandInfo) string {
 func renderMenu(ctx *rosm.Ctx, plugins map[string]*rosm.PluginNode) string {
 	var md strings.Builder
 	fmt.Fprintf(&md, "# RosmBot  ·  插件介绍\n\n> 当前会话　｜　共 %d 个插件\n\n", len(plugins))
+	fmt.Fprintf(&md, "发送 `%s用法 序号` 或 `%s用法 插件名` 查看详情。\n\n", helpPrefix(ctx.Keyword), helpPrefix(ctx.Keyword))
 	md.WriteString("| 序号 | 插件名称 | 状态 | 功能简介 |\n| --- | --- | :---: | --- |\n")
-	for i, name := range slices.Sorted(maps.Keys(plugins)) {
+	for i, name := range menuNames(plugins) {
 		desc := strings.Join(strings.Fields(plugins[name].Description()), " ")
 		if desc == "" {
 			desc = "暂无介绍"
@@ -34,22 +34,17 @@ func renderMenu(ctx *rosm.Ctx, plugins map[string]*rosm.PluginNode) string {
 	return md.String()
 }
 
-func renderUsage(p *rosm.PluginNode, status string) string {
+func renderUsage(p *rosm.PluginNode, status, prefix string) string {
 	var md strings.Builder
 	fmt.Fprintf(&md, "# %s  ·  使用指南\n\n> 当前会话　｜　%s\n\n", p.Name(), status)
 	if desc := p.Description(); desc != "" {
-		md.WriteString(desc + "\n\n")
+		md.WriteString(desc)
+		md.WriteString("\n\n")
 	}
 
 	const general = "使用方法"
 	order := []string{general}
 	groups := make(map[string][]string)
-	add := func(group, entry string) {
-		if !slices.Contains(order, group) {
-			order = append(order, group)
-		}
-		groups[group] = append(groups[group], entry)
-	}
 	for _, info := range p.Commands() {
 		group := general
 		if info.Permission != "" {
@@ -59,19 +54,10 @@ func renderUsage(p *rosm.PluginNode, status string) string {
 		if info.Description != "" {
 			entry += "　" + info.Description
 		}
-		add(group, entry)
-	}
-	group := general
-	for _, line := range strings.Split(p.Help(), "\n") {
-		line = strings.TrimPrefix(strings.TrimSpace(line), "- ")
-		if line == "" {
-			continue
+		if !slices.Contains(order, group) {
+			order = append(order, group)
 		}
-		if strings.HasSuffix(line, ":") || strings.HasSuffix(line, "：") {
-			group = strings.TrimRight(line, ":：")
-			continue
-		}
-		add(group, "`"+line+"`")
+		groups[group] = append(groups[group], entry)
 	}
 	if len(groups) == 0 {
 		md.WriteString("暂无使用说明\n")
@@ -82,6 +68,6 @@ func renderUsage(p *rosm.PluginNode, status string) string {
 		}
 		fmt.Fprintf(&md, "## %s\n\n- %s\n\n", name, strings.Join(groups[name], "\n- "))
 	}
-	md.WriteString("---\n\n**全部插件**　help　　 **切换插件**　用法 插件名")
+	fmt.Fprintf(&md, "---\n\n**全部插件**　`%shelp`　　 **查看其他插件**　`%s用法 插件名或序号`", prefix, prefix)
 	return md.String()
 }

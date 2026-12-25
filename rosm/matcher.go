@@ -52,8 +52,9 @@ func (m *Matcher) Suggest(names ...string) *Matcher {
 }
 
 type Matcher struct {
-	info   CommandInfo
-	guards []Rule
+	info       CommandInfo
+	additional []CommandInfo
+	guards     []Rule
 
 	customRules bool
 	types       string //匹配事件类型

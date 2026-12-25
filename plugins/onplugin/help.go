@@ -1,6 +1,9 @@
 package onplugin
 
 import (
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
@@ -12,7 +15,30 @@ func init() {
 	en.OnWord("help", "帮助").NoAt().Guard(func(ctx *rosm.Ctx) bool {
 		return ctx.IsPrivate || ctx.IsAtMe || ctx.Card().BotType == "local"
 	}, (*rosm.Ctx).ResponseEnabled).Handle(showMenu)
-	en.OnCommand("用法").NoAt().Usage("<插件名>").Handle(showUsage)
+	en.OnCommand("用法").NoAt().Usage("<插件名或序号>").Handle(showUsage)
+}
+
+func menuNames(plugins map[string]*rosm.PluginNode) []string {
+	return slices.Sorted(maps.Keys(plugins))
+}
+
+func findPlugin(plugins map[string]*rosm.PluginNode, query string) *rosm.PluginNode {
+	if p := plugins[query]; p != nil {
+		return p
+	}
+	if i, err := strconv.Atoi(query); err == nil && i > 0 && i <= len(plugins) {
+		return plugins[menuNames(plugins)[i-1]]
+	}
+	return nil
+}
+
+func helpPrefix(keyword string) string {
+	for _, word := range []string{"help", "帮助", "用法"} {
+		if prefix, ok := strings.CutSuffix(keyword, word); ok {
+			return prefix
+		}
+	}
+	return ""
 }
 
 func showMenu(ctx *rosm.Ctx) { sendHelp(ctx, renderMenu(ctx, rosm.GetPlugins())) }
@@ -23,12 +49,13 @@ func showUsage(ctx *rosm.Ctx) {
 		showMenu(ctx)
 		return
 	}
-	plugin, ok := rosm.GetPlugins()[name]
-	if !ok {
-		ctx.Send(message.Text("未找到插件「", name, "」，发送 help 查看插件名。"))
+	prefix := helpPrefix(ctx.Keyword)
+	plugin := findPlugin(rosm.GetPlugins(), name)
+	if plugin == nil {
+		ctx.Send(message.Text("未找到插件「", name, "」，发送 ", prefix, "help 查看插件名和序号。"))
 		return
 	}
-	sendHelp(ctx, renderUsage(plugin, pluginStatus(ctx, plugin)))
+	sendHelp(ctx, renderUsage(plugin, pluginStatus(ctx, plugin), prefix))
 }
 
 func pluginStatus(ctx *rosm.Ctx, plugin *rosm.PluginNode) string {
