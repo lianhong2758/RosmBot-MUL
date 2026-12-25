@@ -5,5 +5,5 @@
 *.exe
 *.exe~
 
-/plugins/myplugin/*
+/plugins/newapi
 /config/*
