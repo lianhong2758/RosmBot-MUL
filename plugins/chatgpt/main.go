@@ -59,8 +59,11 @@ func init() {
 		return errors.Join(presets.root.Close(), CloseMCP())
 	})
 	chat := en.OnRex(`^(?:chatgpt|//)([\s\S]*)$`).
-		Usage("// <内容>", "//reset", "//文件 操作说明").Description("与 AI 对话").
-		UsageFor(rosm.Master, "//本机 绝对路径 操作说明（私聊）", "//工具 操作说明（MCP 也可在普通对话中调用）")
+		Usage("// <内容>").Description("与 AI 对话").
+		Usage("//reset").Description("清除对话记忆").
+		Usage("//文件 <操作说明>").Description("处理文件").
+		UsageFor(rosm.Master, "//本机 <绝对路径> <操作说明>").Description("操作本机文件，仅限私聊").
+		UsageFor(rosm.Master, "//工具 <操作说明>").Description("调用 MCP 工具，也可在普通对话中调用")
 	chat.Handle(func(ctx *rosm.Ctx) {
 		args := ctx.AtText(ctx.Arg(1))
 		fileTurn := strings.HasPrefix(ctx.Text, "//文件 ")
