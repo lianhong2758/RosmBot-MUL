@@ -53,6 +53,7 @@ func (m *Matcher) Suggest(names ...string) *Matcher {
 
 type Matcher struct {
 	info   CommandInfo
+	usages []CommandInfo
 	guards []Rule
 
 	customRules bool

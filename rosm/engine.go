@@ -68,7 +68,13 @@ func (e *Engine) init() error {
 		}
 	}
 	for _, p := range e.Registry.ordered {
-		if err := os.MkdirAll(p.meta.DataFolder, 0755); err != nil {
+		if p.Folder() == "" {
+			if p.meta.Config != nil || p.meta.SettingsDB != "" {
+				return fmt.Errorf("rosm: plugin %s requires DataFolder for Config or SettingsDB", p.Name())
+			}
+			continue
+		}
+		if err := os.MkdirAll(p.Folder(), 0755); err != nil {
 			return err
 		}
 		if p.meta.Config != nil {

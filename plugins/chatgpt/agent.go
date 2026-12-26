@@ -1,105 +1,195 @@
 package chatgpt
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
+	"time"
 
-	"github.com/lianhong2758/RosmBot-MUL/message"
-	"github.com/lianhong2758/RosmBot-MUL/rosm"
+	"github.com/lianhong2758/RosmBot-MUL/plugins/chatgpt/tools"
 )
 
-type agentResult struct {
-	Messages []chatMessage
-	Reply    string
-	Usage    chatUsage
+var toolkit *tools.Registry
+
+type msg struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
 }
 
-func runAgent(ctx context.Context, caller *rosm.Ctx, messages []chatMessage, cfg chatConfig) (agentResult, error) {
-	return runWithCatalog(ctx, caller, messages, cfg, buildToolCatalog(ctx, caller, cfg))
+type responseItem struct {
+	Type      string
+	Name      string
+	ID        string `json:"call_id"`
+	Arguments string
+	Content   []struct{ Type, Text string }
 }
 
-func runWithCatalog(ctx context.Context, caller *rosm.Ctx, messages []chatMessage, cfg chatConfig, catalog toolCatalog) (agentResult, error) {
-	result := agentResult{Messages: messages}
-	calls := 0
-	for round := 0; round <= cfg.Tools.MaxRounds; round++ {
-		final := round == cfg.Tools.MaxRounds || calls >= cfg.Tools.MaxCalls
-		response, err := completions(ctx, result.Messages, cfg, catalog.Definitions, final)
+type responseTurn struct {
+	Content string
+	Calls   []responseItem
+	Items   []json.RawMessage
+}
+
+func text(role, s string) msg { return msg{Role: role, Content: s} }
+
+var errContextOverflow = errors.New("上下文超限，请缩短消息或预设")
+var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+func request(ctx context.Context, c config, path string, body, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	if c.Apikey == "" {
+		return errors.New("请主人先设置 OpenAI apikey")
+	}
+	base := strings.TrimRight(c.ProxyURL, "/")
+	if !strings.HasSuffix(base, "/v1") {
+		base += "/v1"
+	}
+	method := http.MethodGet
+	var payload io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
 		if err != nil {
-			return result, err
+			return errors.New("请求编码失败")
 		}
-		result.Usage.PromptTokens += response.Usage.PromptTokens
-		result.Usage.CompletionTokens += response.Usage.CompletionTokens
-		result.Usage.TotalTokens += response.Usage.TotalTokens
-		reply := response.Choices[0].Message
-		if reply.Role != "assistant" {
-			return result, fmt.Errorf("invalid assistant role %q", reply.Role)
-		}
-		if len(reply.ToolCalls) == 0 {
-			if response.Choices[0].FinishReason == "length" {
-				return result, fmt.Errorf("model response was truncated; retry with a shorter conversation")
-			}
-			text, ok := reply.Content.(string)
-			if !ok || strings.TrimSpace(text) == "" {
-				return result, fmt.Errorf("model returned no final text")
-			}
-			result.Reply = strings.TrimSpace(text)
-			reply.Content = result.Reply
-			result.Messages = append(result.Messages, reply)
-			return result, nil
-		}
-		if final {
-			return result, fmt.Errorf("tool call limit reached and model did not return final text")
-		}
-		seen := make(map[string]bool)
-		for _, call := range reply.ToolCalls {
-			if call.ID == "" || seen[call.ID] || call.Type != "function" {
-				return result, fmt.Errorf("model returned malformed tool calls")
-			}
-			seen[call.ID] = true
-		}
-		result.Messages = append(result.Messages, reply)
-		for _, call := range reply.ToolCalls {
-			var output toolResult
-			var callErr error
-			route, found := catalog.Routes[call.Function.Name]
-			if calls >= cfg.Tools.MaxCalls {
-				callErr = fmt.Errorf("tool call limit reached")
-			} else {
-				calls++
-				if !found {
-					callErr = fmt.Errorf("unknown or unauthorized tool %q", call.Function.Name)
-				} else {
-					timeout, cancel := context.WithTimeout(ctx, cfg.callTimeout())
-					output, callErr = executeTool(timeout, caller, route, call.Function.Arguments)
-					cancel()
-				}
-			}
-			if callErr != nil {
-				data, _ := json.Marshal(map[string]any{"error": callErr.Error()})
-				output = toolResult{Text: string(data)}
-			}
-			if caller != nil && caller.Bot != nil {
-				for _, image := range output.Images {
-					caller.Send(message.ImageByte(image))
-				}
-			}
-			result.Messages = append(result.Messages, chatMessage{Role: "tool", ToolCallID: call.ID, Content: output.Text})
-		}
+		payload = bytes.NewReader(b)
+		method = http.MethodPost
 	}
-	return result, fmt.Errorf("tool round limit reached")
+	req, err := http.NewRequestWithContext(ctx, method, base+path, payload)
+	if err != nil {
+		return errors.New("API 地址无效")
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Apikey)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := client.Do(req)
+	if err != nil {
+		return errors.New("API 请求失败或超时")
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 8192))
+		s := strings.ToLower(string(b))
+		if res.StatusCode == 413 || strings.Contains(s, "context_length_exceeded") || strings.Contains(s, "maximum context length") {
+			return errContextOverflow
+		}
+		return fmt.Errorf("API 请求失败（HTTP %d）", res.StatusCode)
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(out) != nil {
+		return errors.New("API 返回格式错误")
+	}
+	return nil
 }
 
-func executeTool(ctx context.Context, caller *rosm.Ctx, route toolRoute, args string) (result toolResult, err error) {
-	defer func() {
-		if p := recover(); p != nil {
-			result = toolResult{}
-			err = fmt.Errorf("tool execution panicked: %v", p)
-		}
-	}()
-	if err := ctx.Err(); err != nil {
-		return toolResult{}, err
+type usageKey struct{}
+type tokenUsage struct {
+	Input   int64
+	Output  int64
+	missing bool
+}
+
+func complete(ctx context.Context, c config, input []any, tools bool) (responseTurn, error) {
+	body := map[string]any{
+		"model": c.Mode, "input": input, "store": false,
+		"reasoning": map[string]string{"effort": c.DefaultEffort},
 	}
-	return route.Execute(ctx, caller, args)
+	if tools {
+		body["tools"] = toolkit.Definitions
+		body["include"] = []string{"reasoning.encrypted_content"}
+	}
+	var res struct {
+		Status string
+		Output []json.RawMessage
+		Usage  *struct {
+			Input  *int64 `json:"input_tokens"`
+			Output *int64 `json:"output_tokens"`
+		}
+	}
+	if err := request(ctx, c, "/responses", body, &res); err != nil {
+		return responseTurn{}, err
+	}
+	// 同一轮的摘要、工具调用和最终回答共用计数器。
+	if total, ok := ctx.Value(usageKey{}).(*tokenUsage); ok {
+		if res.Usage == nil || res.Usage.Input == nil || res.Usage.Output == nil {
+			total.missing = true
+		} else {
+			total.Input += *res.Usage.Input
+			total.Output += *res.Usage.Output
+		}
+	}
+	if res.Status != "completed" {
+		return responseTurn{}, errors.New("模型响应未完成")
+	}
+	turn := responseTurn{Items: res.Output}
+	var parts []string
+	for _, raw := range res.Output {
+		var item responseItem
+		if err := json.Unmarshal(raw, &item); err != nil {
+			return responseTurn{}, errors.New("模型输出格式错误")
+		}
+		switch item.Type {
+		case "function_call":
+			turn.Calls = append(turn.Calls, item)
+		case "message":
+			for _, part := range item.Content {
+				if part.Type == "output_text" {
+					parts = append(parts, part.Text)
+				}
+			}
+		}
+	}
+	turn.Content = strings.Join(parts, "\n")
+	return turn, nil
+}
+func run(ctx context.Context, c config, history []msg, q string, master bool) (string, error) {
+	messages := make([]any, 0, len(history)+1)
+	for _, m := range history {
+		messages = append(messages, m)
+	}
+	messages = append(messages, text("user", q))
+	budget := 16
+	for i := 0; i < 9; i++ {
+		enabled := master && i < 8 && budget > 0
+		m, err := complete(ctx, c, messages, enabled)
+		if err != nil {
+			// 已执行过工具时不能自动重放，否则可能重复写文件。
+			if i > 0 && errors.Is(err, errContextOverflow) {
+				return "", errors.New("工具结果超过模型上限，请缩小查询范围")
+			}
+			return "", err
+		}
+		if len(m.Calls) == 0 {
+			if strings.TrimSpace(m.Content) == "" {
+				return "", errors.New("模型返回空消息")
+			}
+			return m.Content, nil
+		}
+		if !enabled || len(m.Calls) > budget {
+			return "", errors.New("没有工具权限或调用次数超限")
+		}
+		// 不依赖服务端保存对话，按原顺序回传搜索、推理及函数调用项。
+		for _, raw := range m.Items {
+			messages = append(messages, raw)
+		}
+		for _, tc := range m.Calls {
+			if tc.ID == "" {
+				return "", errors.New("工具调用缺少 ID")
+			}
+			ask, _ := ctx.Value(approvalKey{}).(approval)
+			budget--
+			output, err := toolkit.Execute(ctx, tc.Name, tc.Arguments, ask)
+			if err != nil {
+				return "", err
+			}
+			if ctx.Err() != nil {
+				return "", ctx.Err()
+			}
+			messages = append(messages, map[string]string{"type": "function_call_output", "call_id": tc.ID, "output": output})
+		}
+	}
+	return "", errors.New("工具调用轮数超限")
 }

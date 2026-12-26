@@ -33,10 +33,18 @@ func registerFunctions(render *renderConfig, folder string) {
 		},
 		// 只在内存绘制，返回 PNG 字节。
 		"echo.draw.mdnf": func(args []string) ([]any, error) {
-			if len(args) != 1 {
-				return nil, errors.New("expected markdown")
+			if len(args) < 1 || len(args) > 2 {
+				return nil, errors.New("expected markdown [width]")
 			}
-			data, err := render.drawMessage(args[0])
+			cfg := *render
+			if len(args) == 2 {
+				width, err := strconv.Atoi(args[1])
+				if err != nil || width < 1 {
+					return nil, errors.New("invalid markdown width")
+				}
+				cfg.Width = width
+			}
+			data, err := cfg.drawMessage(args[0])
 			if err != nil {
 				return nil, err
 			}

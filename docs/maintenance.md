@@ -60,7 +60,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 
 ### 插件配置
 
-`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时使用插件名。已有插件改名时应显式指定旧目录。`p.Folder()` 返回带尾部分隔符的路径。
+`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时不创建插件目录，`p.Folder()` 返回空字符串。使用 `Config` 或独立 `SettingsDB` 时须显式指定 `DataFolder`，此时 `p.Folder()` 返回带尾部分隔符的路径。
 
 - `p.LoadConfig()` 把文件字段合并到当前配置。解析失败时保留原值。`p.SaveConfig()` 先写临时文件，再替换配置。两者都返回错误，并发读写时由插件持锁。
 - `data/echo/config.json` 管理 `Font` 和 `Width`，默认宽度为 850。`data/time/config.json` 的 `AskTimeoutSeconds` 默认 60 秒。`data/图片/config.json` 统一配置 `Referer` 和 `Sources`，别名共用同一来源。修改后重启生效。
@@ -72,8 +72,8 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 - `OnMessage`、`OnWord`、`OnCommand`、`OnRex` 默认阻断。需要继续匹配时使用 `Block(false)`。只允许主人使用的指令加 `Require(rosm.Master)`。
 - 使用 `ctx.Send(message.Text("收到"))` 回复。`ctx.SendCustom` 用于平台特有请求。返回值中 `code` 为 `"0"` 表示成功，`id` 为平台消息 ID。跨房间发送时创建新上下文，避免修改原始事件。
 
-- `OnCommand` 按 `CmdStar` 建立独立索引，位于 `OnWord` 之后、`OnRex` 之前。`ctx.Keyword` 包含前缀，`ctx.Arg(0)` 保留全文，`ctx.Arg(1)` 起按空白分词。需要保留正文空格、换行或支持无空格参数时使用 `OnRex`。
-- `Usage` 和 `Description` 提供参数说明和功能描述。`p.Commands()` 返回帮助快照，供 `/用法` 使用。`/help` 展示插件名称、当前会话的启用状态和 `Plugin.Description`，缺少简介时显示“暂无介绍”。`Plugin.Help` 可补充特殊语法。`Hidden()` 从自动帮助和纠错中隐藏指令，权限仍需单独设置。
+- `OnCommand` 按 `CmdStar` 建立独立索引，位于 `OnWord` 之后、`OnRex` 之前。`ctx.Keyword` 包含前缀，`ctx.Arg(0)` 保留全文，`ctx.Arg(1)` 起按空白分词。需要保留正文空格、换行或支持无空格参数时，使用 `OnRex` 匹配原始消息，正则不会自动处理 `CmdStar` 前缀。
+- `Usage` 和 `Description` 提供参数说明和功能描述。`p.Commands()` 返回帮助快照，供 `用法` 使用。`help` 展示插件名称、当前会话的启用状态和 `Plugin.Description`，缺少简介时显示“暂无介绍”。`Usage(用法...)` 继承 `Require` 的权限。`UsageFor(权限, 用法...)` 仅指定展示分组，不改变实际权限。两者都可重复调用，`Description()` 说明最近追加的一条用法，多参数时只说明最后一条。没有声明用法时，它说明命令本身。`Hidden()` 从自动帮助和纠错中隐藏指令，权限仍需单独设置。
 - 使用 `Private()`、`Group()`、`AtMe()`、`NoAt()`、`AtCount(n)` 简化条件。`Priority(n)` 设置事件和正则优先级。
 
 ### 指令纠错与权限提示

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FloatTech/ttl"
+	"github.com/lianhong2758/RosmBot-MUL/tool/ttl"
 )
 
 // LimiterManager ...
@@ -27,12 +27,9 @@ func NewManager[K comparable](interval time.Duration, burst int) *LimiterManager
 
 // Load ...
 func (l *LimiterManager[K]) Load(key K) *Limiter {
-	if val := l.limiters.Get(key); val != nil {
-		return val
-	}
-	val := NewLimiter(l.interval, l.burst)
-	l.limiters.Set(key, val)
-	return val
+	return l.limiters.GetOrCreate(key, func() *Limiter {
+		return NewLimiter(l.interval, l.burst)
+	})
 }
 
 // Limiter controls the frequency of handling events.

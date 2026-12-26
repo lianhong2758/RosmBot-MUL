@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FloatTech/ttl"
+	"github.com/lianhong2758/RosmBot-MUL/tool/ttl"
 )
 
 var (
@@ -32,9 +32,8 @@ type Plugin struct {
 	Description string
 	SettingsDB  string // 插件数据目录下的独立设置库，留空使用共享库
 	DefaultOff  bool   //是否默认禁用
-	Help        string
 	Name        string
-	DataFolder  string //"data/xxx/"+
+	DataFolder  string // 相对 data 的目录名，留空时不创建插件目录
 	Config      any
 }
 
@@ -49,7 +48,6 @@ type PluginNode struct {
 func (p *PluginNode) Name() string        { return p.meta.Name }
 func (p *PluginNode) Folder() string      { return p.meta.DataFolder }
 func (p *PluginNode) Description() string { return p.meta.Description }
-func (p *PluginNode) Help() string        { return p.meta.Help }
 
 // 元事件
 func (p *PluginNode) OnMetaEvent() *Matcher {

@@ -52,6 +52,9 @@ func CreateConfig(path string, v any) error {
 func (p *PluginNode) configPath() string { return filepath.Join(p.Folder(), "config.json") }
 
 func (p *PluginNode) configValue() (reflect.Value, error) {
+	if p.Folder() == "" {
+		return reflect.Value{}, fmt.Errorf("rosm: %s requires DataFolder for Config", p.Name())
+	}
 	v := reflect.ValueOf(p.meta.Config)
 	if v.Kind() != reflect.Pointer || v.IsNil() || v.Elem().Kind() != reflect.Struct {
 		return reflect.Value{}, fmt.Errorf("rosm: %s Config must be a non-nil struct pointer", p.Name())
