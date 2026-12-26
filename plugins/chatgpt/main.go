@@ -259,11 +259,31 @@ func init() {
 		}
 		return nil
 	})
-	en.OnRex(`^//([\s\S]*)$`).Usage("//<内容>").Description("连续对话").Usage("//reset").Description("重置个人对话").Usage("//stop").Description("停止当前对话及工具").UsageFor(rosm.Master, "//确认 <验证码>", "//拒绝 <验证码>").Handle(func(c *rosm.Ctx) {
-		if reply := chat(c, strings.TrimSpace(c.Arg(1))); reply != "" {
-			sendReply(c, reply)
-		}
-	})
+	en.OnRex(`^//([\s\S]*)$`).
+		Usage("//<内容>").Description("连续对话").
+		Usage("//reset").Description("重置个人对话").
+		Usage("//stop").Description("停止当前对话及工具").
+		UsageFor(rosm.Master, "//确认 <验证码>", "//拒绝 <验证码>").
+		Handle(func(c *rosm.Ctx) {
+			reply, usage := chat(c, strings.TrimSpace(c.Arg(1)))
+			if reply == "" {
+				return
+			}
+
+			// 统计只用于绘图，文本回退保留原始回答。
+			md := reply
+			if usage != nil {
+				if usage.missing {
+					md += "\n\n---\n\n本次 Token 用量未完整返回"
+				} else {
+					md += fmt.Sprintf("\n\n---\n\n本次消耗Token：%d + %d = %d", usage.Input, usage.Output, usage.Input+usage.Output)
+				}
+			}
+			if !c.SendMarkdownImage(md) {
+				c.Send(message.Text(reply))
+			}
+		})
+
 	en.OnRex(`(?i)^/?设置\s*openai\s*apikey\s*(.*)$`).Require(rosm.Master).NoAt().Usage("设置 OpenAI apikey <密钥>").Handle(func(c *rosm.Ctx) {
 		key := strings.TrimSpace(c.Arg(1))
 		if key == "" || strings.ContainsAny(key, " \t\r\n") {
@@ -325,12 +345,4 @@ func managementHandler(name string) func(*rosm.Ctx) {
 		args := strings.TrimSpace(strings.TrimPrefix(c.Text, c.Keyword))
 		c.Send(message.Text(manage(c, name, args)))
 	}
-}
-
-// SendMarkdownImage 通过 echo.draw.mdnf 在内存绘制，绘制或发送失败时保留原文。
-func sendReply(c *rosm.Ctx, content string) bool {
-	if c.SendMarkdownImage(content, message.Reply()) {
-		return true
-	}
-	return c.Send(message.Reply(), message.Text(content))["code"] == "0"
 }

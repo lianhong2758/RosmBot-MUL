@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
@@ -83,7 +84,7 @@ func startTask(c *rosm.Ctx) (context.Context, func(), bool) {
 		taskMu.Unlock()
 		defer func() { taskMu.Lock(); t.token = ""; taskMu.Unlock() }()
 		prompt := fmt.Sprintf("敏感操作待确认（5 分钟内，仅本会话主人）\n%s\n确认后，本对话后续所有敏感操作将自动同意，直至 //reset 或会话过期。\n回复 //确认 %s 或 //拒绝 %s", detail, token, token)
-		if !sendReply(c, prompt) {
+		if !c.SendMarkdownImage(prompt) && c.Send(message.Text(prompt))["code"] != "0" {
 			return errors.New("确认消息发送失败，未执行")
 		}
 		select {
@@ -121,7 +122,7 @@ func authorize(ctx context.Context, name, args string) error {
 	case "Bash":
 		var in bashArgs
 		if json.Unmarshal([]byte(args), &in) != nil || strings.TrimSpace(in.Command) == "" || in.Background || len(in.Command) > 1200 {
-			return errors.New("Bash 仅允许不超过 1200 字节的前台命令")
+			return errors.New("仅允许执行不超过 1200 字节的 Bash 前台命令")
 		}
 		detail = fmt.Sprintf("Bash 将以机器人账户权限运行，能访问工作目录之外的文件。命令：%q", in.Command)
 	case "Write", "Edit":

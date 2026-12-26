@@ -49,15 +49,6 @@ func acquire(k rosm.SessionKey) (*session, func()) {
 		s.mu.Unlock()
 	}
 }
-func expire(now time.Time) {
-	sessionsMu.Lock()
-	defer sessionsMu.Unlock()
-	for k, s := range sessions {
-		if s.users == 0 && now.Sub(s.last) >= ttl {
-			delete(sessions, k)
-		}
-	}
-}
 func startCleanup() func() {
 	done := make(chan struct{})
 	go func() {
@@ -66,7 +57,13 @@ func startCleanup() func() {
 		for {
 			select {
 			case now := <-ticker.C:
-				expire(now)
+				sessionsMu.Lock()
+				for k, s := range sessions {
+					if s.users == 0 && now.Sub(s.last) >= ttl {
+						delete(sessions, k)
+					}
+				}
+				sessionsMu.Unlock()
 			case <-done:
 				return
 			}
@@ -112,19 +109,20 @@ func compress(ctx context.Context, c config, h []msg, limit int) []msg {
 	}
 	return append([]msg{text("assistant", "历史摘要："+clip(summary.Content, limit-size(h[cut:])-64))}, h[cut:]...)
 }
-func chat(c *rosm.Ctx, q string) string {
+
+func chat(c *rosm.Ctx, q string) (string, *tokenUsage) {
 	if strings.HasPrefix(strings.ToLower(strings.Join(strings.Fields(q), "")), "设置openaiapikey") {
-		return "密钥设置请使用独立命令，不要加 //"
+		return "密钥设置请使用独立命令，不要加 //", nil
 	}
 	if q == "" {
-		return "请在 // 后输入内容"
+		return "请在 // 后输入内容", nil
 	}
 	if result, ok := control(c, q); ok {
-		return result
+		return result, nil
 	}
 	ctx, finish, ok := startTask(c)
 	if !ok {
-		return "对话进行中，请先发送 //stop 或等待完成"
+		return "对话进行中，请先发送 //stop 或等待完成", nil
 	}
 	defer finish()
 	s, release := acquire(c.SessionKey())
@@ -132,11 +130,11 @@ func chat(c *rosm.Ctx, q string) string {
 	if q == "reset" {
 		s.approved = false
 		s.history = nil
-		return "已新建对话"
+		return "已新建对话", nil
 	}
 	conf, prompt, err := snapshot(c)
 	if err != nil {
-		return "读取房间配置失败"
+		return "读取房间配置失败", nil
 	}
 	master := c.IsMaster()
 	if !master {
@@ -151,31 +149,35 @@ func chat(c *rosm.Ctx, q string) string {
 		prefix = []msg{text("system", prompt)}
 	}
 
+	var usage tokenUsage
+	ctx = context.WithValue(ctx, usageKey{}, &usage)
 	previous := s.history
 	answer, err := s.turn(ctx, conf, prefix, q, master)
 	if ctx.Err() != nil {
 		s.history = previous
 		if errors.Is(ctx.Err(), context.Canceled) {
-			return ""
+			return "", nil
 		}
-		return "对话超时，已停止"
+		return "对话超时，已停止", nil
 	}
 	if err != nil {
-		return err.Error()
+		return err.Error(), nil
 	}
-	return answer
+
+	return answer, &usage
 }
+
 func (s *session) turn(ctx context.Context, c config, prefix []msg, q string, master bool) (string, error) {
 	available := c.ContextBytes - size(prefix) - len(q) - 64
 	if available < 0 {
-		return "", overflow
+		return "", errContextOverflow
 	}
 	h := s.history
 	if size(h) > available {
 		h = compress(ctx, c, h, available/2)
 	}
 	reply, err := run(ctx, c, append(prefix, h...), q, master)
-	if errors.Is(err, overflow) && len(h) > 0 {
+	if errors.Is(err, errContextOverflow) && len(h) > 0 {
 		h = compress(ctx, c, h, size(h)/2)
 		reply, err = run(ctx, c, append(prefix, h...), q, master)
 	}

@@ -69,7 +69,7 @@ type msg struct {
 
 func text(role, s string) msg { return msg{Role: role, Content: s} }
 
-var overflow = errors.New("上下文超限，请缩短消息或预设")
+var errContextOverflow = errors.New("上下文超限，请缩短消息或预设")
 var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func request(ctx context.Context, c config, path string, body, out any) error {
@@ -107,7 +107,7 @@ func request(ctx context.Context, c config, path string, body, out any) error {
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 8192))
 		s := strings.ToLower(string(b))
 		if res.StatusCode == 413 || strings.Contains(s, "context_length_exceeded") || strings.Contains(s, "maximum context length") {
-			return overflow
+			return errContextOverflow
 		}
 		return fmt.Errorf("API 请求失败（HTTP %d）", res.StatusCode)
 	}
@@ -117,14 +117,36 @@ func request(ctx context.Context, c config, path string, body, out any) error {
 	return nil
 }
 
+type usageKey struct{}
+type tokenUsage struct {
+	Input   int64
+	Output  int64
+	missing bool
+}
+
 func complete(ctx context.Context, c config, messages []msg, tools bool) (msg, error) {
 	body := map[string]any{"model": c.Mode, "reasoning_effort": c.DefaultEffort, "messages": messages}
 	if tools {
 		body["tools"] = definitions
 	}
-	var res struct{ Choices []struct{ Message msg } }
+	var res struct {
+		Choices []struct{ Message msg }
+		Usage   *struct {
+			Input  *int64 `json:"prompt_tokens"`
+			Output *int64 `json:"completion_tokens"`
+		} `json:"usage"`
+	}
 	if err := request(ctx, c, "/chat/completions", body, &res); err != nil {
 		return msg{}, err
+	}
+	// 同一轮的摘要、工具调用和最终回答共用计数器。
+	if total, ok := ctx.Value(usageKey{}).(*tokenUsage); ok {
+		if res.Usage == nil || res.Usage.Input == nil || res.Usage.Output == nil {
+			total.missing = true
+		} else {
+			total.Input += *res.Usage.Input
+			total.Output += *res.Usage.Output
+		}
 	}
 	if len(res.Choices) == 0 {
 		return msg{}, errors.New("模型未返回结果")
@@ -174,7 +196,7 @@ func run(ctx context.Context, c config, history []msg, q string, master bool) (s
 		m, err := complete(ctx, c, messages, enabled)
 		if err != nil {
 			// 已执行过工具时不能自动重放，否则可能重复写文件。
-			if i > 0 && errors.Is(err, overflow) {
+			if i > 0 && errors.Is(err, errContextOverflow) {
 				return "", errors.New("工具结果超过模型上限，请缩小查询范围")
 			}
 			return "", err
