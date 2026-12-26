@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FloatTech/ttl"
+	"github.com/lianhong2758/RosmBot-MUL/tool/ttl"
 )
 
 var (

@@ -32,7 +32,7 @@
 
 - data/chatgpt/config.json 中 Apikey 全局共用。ProxyURL 默认为 https://aeroaxiom.space/v1，使用 OpenAI 兼容的 Chat Completions。Mode 默认为 gpt-6-luna，DefaultEffort 默认为 low。旧配置中的 ReasoningEffort 字段仅保留兼容，不作为新默认值。
 - ContextBytes 默认 96000，以 UTF-8 字节数估算上下文大小。触发压缩时由当前模型摘要较早的问答，保留近期问答，摘要失败时截取最近原文。摘要会产生额外 API 调用。首次请求遇到上下文超限时会缩减历史重试一次，已执行工具后不会自动重放。
-- data/chatgpt/chatgpt.db 使用框架 PluginDB 存储房间设置、模型缓存和模板。旧版 preset 目录中的文件不会自动导入。
+- data/chatgpt/chatgpt.db 使用框架 PluginDB 存储房间设置、模型缓存和模板。每次设置成功即写入 SQLite，重启后按平台、机器人账号、频道和房间恢复模型、思考等级及预设绑定。私聊按用户区分。请保持启动工作目录一致，迁移时在停机后保留整个 data/chatgpt 目录。//reset 和会话过期不影响房间设置。旧版 preset 目录中的文件不会自动导入。
 - tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、WebSearch、Bash。联网搜索默认使用 DuckDuckGo。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次工具调用。
 
 

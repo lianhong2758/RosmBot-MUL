@@ -3,7 +3,6 @@ module github.com/lianhong2758/RosmBot-MUL
 go 1.26.0
 
 require (
-	github.com/FloatTech/ttl v0.0.0-20260412050038-bd89b9d66fcd
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/RomiChan/websocket v1.4.3-0.20220227141055-9b2c6168c9c5
 	github.com/google/uuid v1.6.0
