@@ -16,6 +16,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
+
+	"github.com/lianhong2758/RosmBot-MUL/plugins/chatgpt/tools"
 )
 
 const plugin = "chatgpt"
@@ -244,7 +246,9 @@ func init() {
 	en := rosm.Register(rosm.Plugin{Name: plugin, Description: "ChatGPT 连续对话与主人工具", DataFolder: plugin, SettingsDB: "chatgpt.db", Config: &cfg})
 	var stop func()
 	en.OnStart(func() error {
-		if err := initTools(filepath.Join(en.Folder(), "workspace")); err != nil {
+		var err error
+		toolkit, err = tools.New(filepath.Join(en.Folder(), "workspace"))
+		if err != nil {
 			return err
 		}
 		stop = startCleanup()

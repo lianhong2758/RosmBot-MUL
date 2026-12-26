@@ -1,4 +1,4 @@
-package chatgpt
+package tools
 
 import (
 	"golang.org/x/sys/windows"

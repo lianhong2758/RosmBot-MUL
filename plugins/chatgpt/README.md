@@ -30,10 +30,10 @@
 
 ## 配置与数据
 
-- data/chatgpt/config.json 中 Apikey 全局共用。ProxyURL 默认为 https://aeroaxiom.space/v1，使用 OpenAI 兼容的 Chat Completions。Mode 默认为 gpt-6-luna，DefaultEffort 默认为 low。旧配置中的 ReasoningEffort 字段仅保留兼容，不作为新默认值。
+- data/chatgpt/config.json 中 Apikey 全局共用。ProxyURL 默认为 https://aeroaxiom.space/v1，使用 OpenAI 兼容的 Responses API（POST /v1/responses，store=false）。Mode 默认为 gpt-6-luna，DefaultEffort 默认为 low。旧配置中的 ReasoningEffort 字段仅保留兼容，不作为新默认值。
 - ContextBytes 默认 96000，以 UTF-8 字节数估算上下文大小。触发压缩时由当前模型摘要较早的问答，保留近期问答，摘要失败时截取最近原文。摘要会产生额外 API 调用。首次请求遇到上下文超限时会缩减历史重试一次，已执行工具后不会自动重放。
 - data/chatgpt/chatgpt.db 使用框架 PluginDB 存储房间设置、模型缓存和模板。每次设置成功即写入 SQLite，重启后按平台、机器人账号、频道和房间恢复模型、思考等级及预设绑定。私聊按用户区分。请保持启动工作目录一致，迁移时在停机后保留整个 data/chatgpt 目录。//reset 和会话过期不影响房间设置。旧版 preset 目录中的文件不会自动导入。
-- tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、WebSearch、Bash。联网搜索默认使用 DuckDuckGo。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次工具调用。
+- tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、Bash、WebFetch。WebFetch 由机器人直接读取指定公网 HTTP/HTTPS 网页，仅允许 80 和 443 端口，最多读取 2 MiB，提取正文交给模型处理。主人对话使用接口原生 web_search 实时联网，搜索由服务端执行，可能产生额外费用。普通用户和摘要请求不发送工具。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次本地工具调用。
 
 
 ## 确认与停止
@@ -41,3 +41,7 @@
 - 本次对话首次调用 Bash、Write 或 Edit 时，由同房间发起请求的主人在 5 分钟内回复 `//确认 验证码`。回复 `//拒绝 验证码`、超时或发送确认消息失败都会终止本轮。验证码一次有效。确认后，同一用户在同一房间的后续敏感操作跨轮自动同意，包括不同类型的工具。//stop 只取消执行，//reset、空闲一小时或重启会清除授权。文件内容仅预览部分，群内所有人可见提示和回复，请在私聊中处理敏感数据。
 - `//stop` 取消本人当前房间的请求、确认等待和工具调用，保留之前的历史。已经完成的操作不会回滚，不响应取消信号的文件操作可能执行到结束。同一会话运行期间不排队。
 - Bash 使用 tRPC 工具声明和插件托管的前台执行器，单次最长 120 秒，不支持后台模式。Windows 优先使用 Git Bash，并通过 Job Object 管理子进程。Unix 使用进程组。工作目录不是沙箱，命令拥有机器人账户权限，请逐条核对。不要运行脱离进程组的程序。
+
+## 扩展工具
+
+在 tools 目录实现 tRPC 的 tool.CallableTool，并在 registry.go 的 New 中调用 r.register(fn)。若使用 claudecode 已提供的工具，只需加入 New 中的工具名单。两种方式都需要在 approval.go 声明授权规则，未配置时默认拒绝。web_search 由服务端执行，仅在 Definitions 中声明。主插件负责会话、主人身份校验和确认消息。

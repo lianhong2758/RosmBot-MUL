@@ -1,4 +1,4 @@
-package chatgpt
+package tools
 
 import (
 	"context"
@@ -21,7 +21,7 @@ func (b *cappedOutput) Write(p []byte) (int, error) {
 
 const bashTimeout = 120 * time.Second
 
-func bash(ctx context.Context, args string) string {
+func bash(ctx context.Context, workspace, args string) string {
 	var in bashArgs
 	if json.Unmarshal([]byte(args), &in) != nil || in.Background || ctx.Err() != nil {
 		return "命令未执行"

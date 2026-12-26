@@ -1,6 +1,6 @@
 //go:build unix
 
-package chatgpt
+package tools
 
 import (
 	"os/exec"
