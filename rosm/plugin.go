@@ -30,7 +30,7 @@ const (
 
 type Plugin struct {
 	Description string
-	SettingsDB  string // 插件数据目录下的独立设置库，留空使用共享库
+	SettingsDB  string // 额外 SQLite 文件，路径相对 DataFolder。留空时 Mydb() 返回 nil
 	DefaultOff  bool   //是否默认禁用
 	Name        string
 	DataFolder  string // 相对 data 的目录名，留空时不创建插件目录

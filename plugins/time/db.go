@@ -2,8 +2,8 @@ package time
 
 import (
 	"database/sql"
+
 	log "github.com/sirupsen/logrus"
-	_ "modernc.org/sqlite"
 )
 
 var TimeDB = &model{}
@@ -19,19 +19,10 @@ type mode struct {
 	BotID   string //优先匹配的botid
 }
 
-func initDB(path string) error { return TimeDB.open(path) }
-func (db *model) open(path string) error {
-	conn, err := sql.Open("sqlite", path)
-	if err != nil {
-		return err
-	}
-	conn.SetMaxOpenConns(1)
-	if _, err = conn.Exec("CREATE TABLE IF NOT EXISTS time (Key TEXT PRIMARY KEY, RoomKey TEXT, Types TEXT, Word TEXT, Time TEXT, UserID TEXT, BotID TEXT)"); err != nil {
-		conn.Close()
-		return err
-	}
+func (db *model) init(conn *sql.DB) error {
 	db.sql = conn
-	return nil
+	_, err := conn.Exec("CREATE TABLE IF NOT EXISTS time (Key TEXT PRIMARY KEY, RoomKey TEXT, Types TEXT, Word TEXT, Time TEXT, UserID TEXT, BotID TEXT)")
+	return err
 }
 
 const columns = "Key, RoomKey, Types, Word, Time, UserID, BotID"

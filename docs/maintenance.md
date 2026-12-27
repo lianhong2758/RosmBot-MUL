@@ -40,7 +40,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 | `config/ob11.json` | 仅在启用 OB11 后加载。检查连接方向、地址和 Token |
 | `data/regulate/settings.db` | 默认共享库。`plugin_switch` 存开关，`plugin_data` 存业务数据，两表均按插件名隔离。 |
 | `data/time/tasks.db` | 定时任务及命令数据。维护房间键时保留既有 80 字节键的读取能力 |
-| `data/chatgpt/` | `config.json` 保存默认模型、密钥和工具配置，`preset/` 保存预设正文，`chatgpt.db` 保存房间开关、预设选择、模型和思考等级。详见 [ChatGPT 配置](../plugins/chatgpt/README.md)。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
+| `data/chatgpt/` | `config.json` 保存默认模型、密钥和工具配置，房间设置、预设与模型列表保存在共享库。详见 [ChatGPT 配置](../plugins/chatgpt/README.md)。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
 
 更新前先停止进程，备份当前二进制、`config/` 和 `data/`。同时备份自定义的框架配置文件。升级后先检查日志和插件开关，再检查定时任务。需要回滚时先停机，再恢复对应版本的程序和数据。不要提交密钥、真实聊天日志、用户标识或数据库。共享日志前可将 `LogMessageContent` 设为 `false`，并另行遮盖账号信息。
 
@@ -68,7 +68,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 
 ### 插件数据库
 
-注册后可保存 `db := en.DB()`，在 `OnStart` 或消息处理器中读写。设置 `SettingsDB` 的插件使用独立文件。值按 JSON 存储，支持结构体、切片、map 和基本类型。
+注册后可保存 `db := en.DB()`，在 `OnStart` 或消息处理器中读写。`en.DB()` 始终使用共享库，插件开关也统一保存在共享库。值按 JSON 存储，支持结构体、切片、map 和基本类型。
 
 ```go
 db := en.DB()
@@ -93,6 +93,34 @@ coins, err := db.User(ctx).Incr("coins", 1)
 - `rosm.Update(room, "settings", func(r *Settings) { r.Model = model })` 原子读改写，缺失时从零值开始。`rosm.UpdateE` 的回调可返回错误取消修改。
 - 多键操作用 `db.Transaction(func(tx rosm.Store) error { ... })`。回调内只使用 `tx` 和 `tx.Room(ctx)` 等派生句柄操作同一个库，避免单连接等待自身。回调返回错误或发生 panic 时回滚。
 - `ctx.SetPluginEnabled(name, enabled)` 修改当前房间的插件开关。引擎启动时载入开关，写入成功后更新内存缓存。直接改库需重启才能刷新缓存。
+
+### 额外数据库
+
+需要自定义表时，同时指定 `DataFolder` 和 `SettingsDB`。引擎在 `OnStart` 前打开额外文件，默认不创建任何业务表。`en.Mydb()` 返回标准 `*sql.DB`，未配置时返回 `nil`。引擎在 `OnClose` 之后关闭连接，插件无需自行关闭。各插件的额外库使用各自的文件路径。
+
+```go
+var en = rosm.Register(rosm.Plugin{
+    Name: "签到", DataFolder: "sign", SettingsDB: "sign.db",
+})
+var settings = en.DB() // data/regulate/settings.db
+var points rosm.Store
+
+func init() {
+    en.OnStart(func() error {
+        raw := en.Mydb() // data/sign/sign.db
+        if _, err := raw.Exec("CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY, note TEXT)"); err != nil {
+            return err
+        }
+        var err error
+        points, err = en.CreateStore("points")
+        return err
+    })
+}
+```
+
+- 自定义表用 `en.Mydb().Exec`、`Query`、`BeginTx` 等方法，自行决定字段、索引和账号隔离方式。定时消息插件的 `tasks.db` 使用这种方式。
+- `en.CreateStore("points")` 在额外库创建或打开标准表，支持 `points.User(ctx).Incr("coins", 1)`、`rosm.Get[T]`、`rosm.Update` 和 `Transaction` 等共享库接口，遵循 `DBSeparateByBot`。按需创建多张表，表名应与自定义表分开。
+- 同名键在不同文件、不同表中互相独立。一个事务只覆盖当前连接，不能跨库提交。调整 `SettingsDB` 不会自动搬移已有数据。
 
 ### 匹配与帮助
 

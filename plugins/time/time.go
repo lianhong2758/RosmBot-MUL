@@ -46,6 +46,7 @@ func init() {
 		Description: "按设定的时间自动执行指令",
 		Config:      &cfg,
 		DataFolder:  "time",
+		SettingsDB:  "tasks.db",
 	})
 	en.OnRex(`^/记录在(.*)的指令$`).Require(rosm.Master).NoAt().Usage("/记录在<cron 表达式>的指令").Handle(func(ctx *rosm.Ctx) {
 		reply, err := ctx.Ask("发送想要记录的指令:", time.Duration(cfg.AskTimeoutSeconds)*time.Second)
@@ -109,7 +110,7 @@ func init() {
 		if cfg.AskTimeoutSeconds <= 0 {
 			cfg.AskTimeoutSeconds = 60
 		}
-		if err := initDB(en.Folder() + "tasks.db"); err != nil {
+		if err := TimeDB.init(en.Mydb()); err != nil {
 			return err
 		}
 		cronRun(TimeDB)
@@ -117,10 +118,7 @@ func init() {
 	})
 	en.OnClose(func() error {
 		<-c.Stop().Done()
-		if TimeDB.sql == nil {
-			return nil
-		}
-		return TimeDB.sql.Close()
+		return nil
 	})
 }
 

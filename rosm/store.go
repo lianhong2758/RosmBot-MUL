@@ -7,18 +7,59 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 )
 
 // Store 是可复制的插件数据库句柄。注册时可保存句柄，OnStart 起可读写。
 type Store struct {
 	plugin    *PluginNode
+	table     string
+	extra     *sql.DB
 	scope, id string
 	ctx       context.Context
 	tx        *sql.Tx
 }
 
+// DB 始终绑定框架共享库，插件之间按名称隔离。
 func (p *PluginNode) DB() Store {
-	return Store{plugin: p, scope: "global", ctx: context.Background()}
+	return Store{plugin: p, table: "plugin_data", scope: "global", ctx: context.Background()}
+}
+
+// CreateStore 在额外库创建标准键值表，可在每次 OnStart 时重复调用。
+func (p *PluginNode) CreateStore(name string) (Store, error) {
+	conn := p.Mydb()
+	if conn == nil {
+		return Store{}, errors.New("rosm: CreateStore requires an initialized SettingsDB")
+	}
+	if strings.TrimSpace(name) == "" || strings.ContainsRune(name, 0) {
+		return Store{}, errors.New("rosm: invalid table name")
+	}
+	// SQLite 的表名不能作为占位参数传入。
+	table := "\"" + strings.ReplaceAll(name, "\"", "\"\"") + "\""
+	if _, err := conn.Exec("CREATE TABLE IF NOT EXISTS " + table + storeColumns); err != nil {
+		return Store{}, err
+	}
+	// 同名自定义表不会被 IF NOT EXISTS 覆盖，提前检查列和复合主键。
+	var columns string
+	if err := conn.QueryRow(`SELECT group_concat(name || ':' || pk, ',') FROM pragma_table_info(?)`, name).Scan(&columns); err != nil {
+		return Store{}, err
+	}
+	if columns != "plugin:1,scope:2,scope_key:3,key:4,value:0" {
+		return Store{}, fmt.Errorf("rosm: incompatible store table %q", name)
+	}
+	s := p.DB()
+	s.extra, s.table = conn, table
+	return s, nil
+}
+
+func (s Store) connection() *sql.DB {
+	if s.extra != nil {
+		return s.extra
+	}
+	if s.plugin == nil {
+		return nil
+	}
+	return s.plugin.storage.shared
 }
 
 func (s Store) WithContext(ctx context.Context) Store { s.ctx = ctx; return s }
@@ -44,10 +85,11 @@ func (s Store) executor() (executor, error) {
 	if s.tx != nil {
 		return s.tx, nil
 	}
-	if s.plugin.storage.conn == nil {
+	conn := s.connection()
+	if conn == nil {
 		return nil, errors.New("rosm: database not initialized")
 	}
-	return s.plugin.storage.conn, nil
+	return conn, nil
 }
 
 // Get 读取 JSON 到指针。键不存在时返回 sql.ErrNoRows。
@@ -57,7 +99,7 @@ func (s Store) Get(key string, dst any) error {
 		return err
 	}
 	var data []byte
-	err = q.QueryRowContext(s.ctx, "SELECT value FROM plugin_data WHERE plugin=? AND scope=? AND scope_key=? AND key=?", s.plugin.Name(), s.scope, s.id, key).Scan(&data)
+	err = q.QueryRowContext(s.ctx, "SELECT value FROM "+s.table+" WHERE plugin=? AND scope=? AND scope_key=? AND key=?", s.plugin.Name(), s.scope, s.id, key).Scan(&data)
 	if err != nil {
 		return err
 	}
@@ -100,7 +142,7 @@ func (s Store) Set(key string, v any) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(s.ctx, `INSERT INTO plugin_data(plugin,scope,scope_key,key,value) VALUES(?,?,?,?,?)
+	_, err = q.ExecContext(s.ctx, `INSERT INTO `+s.table+`(plugin,scope,scope_key,key,value) VALUES(?,?,?,?,?)
  ON CONFLICT(plugin,scope,scope_key,key) DO UPDATE SET value=excluded.value`, s.plugin.Name(), s.scope, s.id, key, string(data))
 	return err
 }
@@ -110,7 +152,7 @@ func (s Store) Delete(key string) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(s.ctx, "DELETE FROM plugin_data WHERE plugin=? AND scope=? AND scope_key=? AND key=?", s.plugin.Name(), s.scope, s.id, key)
+	_, err = q.ExecContext(s.ctx, "DELETE FROM "+s.table+" WHERE plugin=? AND scope=? AND scope_key=? AND key=?", s.plugin.Name(), s.scope, s.id, key)
 	return err
 }
 
@@ -119,7 +161,7 @@ func (s Store) Transaction(fn func(tx Store) error) error {
 	if s.tx != nil {
 		return errors.New("rosm: nested transaction")
 	}
-	conn := s.plugin.storage.conn
+	conn := s.connection()
 	if conn == nil {
 		return errors.New("rosm: database not initialized")
 	}

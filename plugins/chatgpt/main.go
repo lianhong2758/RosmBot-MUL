@@ -243,7 +243,7 @@ func manage(c *rosm.Ctx, cmd, args string) string {
 	}
 }
 
-var en = rosm.Register(rosm.Plugin{Name: plugin, Description: "ChatGPT 连续对话与主人工具", DataFolder: plugin, SettingsDB: "chatgpt.db", Config: &cfg})
+var en = rosm.Register(rosm.Plugin{Name: plugin, Description: "ChatGPT 连续对话与主人工具", DataFolder: plugin, Config: &cfg})
 var db = en.DB()
 
 func init() {
