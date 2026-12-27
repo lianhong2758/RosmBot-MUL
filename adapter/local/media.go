@@ -61,6 +61,10 @@ func (bot *Bot) serveMedia(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if item.mime == "application/octet-stream" {
+		w.Header().Set("Content-Disposition", "attachment")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	}
 	w.Header().Set("Content-Type", item.mime)
 	w.Header().Set("Content-Length", fmt.Sprint(len(item.data)))
 	_, _ = w.Write(item.data)
@@ -101,7 +105,7 @@ func validateImage(data []byte) error {
 	return nil
 }
 
-func (bot *Bot) prepareSegments(ctx *rosm.Ctx, segments message.Message) message.Message {
+func (bot *Bot) prepareSegments(ctx *rosm.Ctx, segments message.Message) (message.Message, error) {
 	result := make(message.Message, 0, len(segments))
 	for _, segment := range segments {
 		copy := message.MessageSegment{Type: segment.Type, Data: make(message.H)}
@@ -115,6 +119,16 @@ func (bot *Bot) prepareSegments(ctx *rosm.Ctx, segments message.Message) message
 		case "replyuser":
 			copy.Type = "reply"
 			copy.Data["id"] = ctx.MessageID
+		case "file":
+			encoded, ok := strings.CutPrefix(copy.Data["file"], "base64://")
+			if !ok || len(encoded) > base64.StdEncoding.EncodedLen(maxMediaSize) {
+				return nil, fmt.Errorf("unsupported or oversized file")
+			}
+			data, err := base64.StdEncoding.DecodeString(encoded)
+			if err != nil || len(data) == 0 || len(data) > maxMediaSize {
+				return nil, fmt.Errorf("invalid file")
+			}
+			copy.Data = message.H{"name": copy.Data["name"], "file": bot.media.put(data, "application/octet-stream")}
 		case "image", "video":
 			source := copy.Data["file"]
 			if source == "" {
@@ -129,7 +143,7 @@ func (bot *Bot) prepareSegments(ctx *rosm.Ctx, segments message.Message) message
 		}
 		result = append(result, copy)
 	}
-	return result
+	return result, nil
 }
 
 func (bot *Bot) mediaURI(source, kind string) (string, error) {

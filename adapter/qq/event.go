@@ -84,7 +84,7 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		} else if address != "" && !strings.Contains(address, ":") {
 			address = "https://" + address
 		}
-		e.Message = append(e.Message, message.MessageSegment{Type: kind, Data: message.H{"url": address, "file": address}})
+		e.Message = append(e.Message, message.MessageSegment{Type: kind, Data: message.H{"url": address, "file": address, "name": a.Filename}})
 	}
 	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
 	return rosm.NewCtx(c, e)

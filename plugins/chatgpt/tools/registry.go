@@ -49,6 +49,7 @@ func New(dir string) (*Registry, error) {
 		}
 		r.register(fn)
 	}
+	r.register(sendMedia{workspace: dir})
 	return r, nil
 }
 

@@ -89,3 +89,20 @@ func (b *Bot) ResolveAttachment(ctx *rosm.Ctx, seg message.MessageSegment) strin
 	}
 	return GetFile(ctx, id).Get("url").String()
 }
+
+// 文件上传接口可能只返回成功状态，无 message_id。
+func uploadAttachment(ctx *rosm.Ctx, seg message.MessageSegment) rosm.H {
+	action, field, target := "upload_group_file", "group_id", ctx.GroupID
+	if ctx.IsPrivate {
+		action, field, target = "upload_private_file", "user_id", ctx.User.ID
+	}
+	id := tool.Int64OrZero(target)
+	if ctx.GuildID != "" || id <= 0 || seg.Data["name"] == "" {
+		return rosm.H{"code": "1", "state": "invalid file target or name"}
+	}
+	_, err := Call(ctx, action, Params{field: id, "file": seg.Data["file"], "name": seg.Data["name"]})
+	if err != nil {
+		return rosm.H{"code": "1", "state": err.Error()}
+	}
+	return rosm.H{"code": "0"}
+}

@@ -23,6 +23,12 @@ func authorize(ctx context.Context, name, args string, ask func(context.Context,
 			return errors.New("仅允许执行不超过 1200 字节的 Bash 前台命令")
 		}
 		detail = fmt.Sprintf("Bash 将以机器人账户权限运行，能访问工作目录之外的文件。命令：%q", in.Command)
+	case "SendMedia":
+		in, err := parseMedia([]byte(args))
+		if err != nil {
+			return err
+		}
+		detail = fmt.Sprintf("将 %q 作为%s发送到当前会话，群内所有人可见", in.Path, map[string]string{"image": "图片", "file": "文件"}[in.Kind])
 	case "Write", "Edit":
 		var in struct {
 			Path    string `json:"file_path"`

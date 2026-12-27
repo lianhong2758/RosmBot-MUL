@@ -45,6 +45,7 @@ type WebsocketPayload struct {
 }
 
 type attachment struct {
+	Filename    string `json:"filename"`
 	URL         string `json:"url"`
 	ContentType string `json:"content_type"`
 }
