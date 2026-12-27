@@ -273,24 +273,22 @@ func init() {
 		Usage("//stop").Description("停止当前对话及工具").
 		UsageFor(rosm.Master, "//确认 <验证码>", "//拒绝 <验证码>").
 		Handle(func(c *rosm.Ctx) {
-			q := question(c)
-			reply, usage := chat(c, q)
+			reply, usage := chat(c, question(c))
 			if reply == "" {
 				return
 			}
 
-			if q == "reset" {
+			// 只有成功的 AI 回答会携带用量对象，包括接口未返回统计的情况。
+			if usage == nil {
 				c.Send(message.Text(reply))
 				return
 			}
 			// 统计只用于绘图，文本回退保留原始回答。
 			md := reply
-			if usage != nil {
-				if usage.missing {
-					md += "\n\n---\n\n本次 Token 用量未完整返回"
-				} else {
-					md += fmt.Sprintf("\n\n---\n\n本次消耗Token：%d + %d = %d", usage.Input, usage.Output, usage.Input+usage.Output)
-				}
+			if usage.missing {
+				md += "\n\n---\n\n本次 Token 用量未完整返回"
+			} else {
+				md += fmt.Sprintf("\n\n---\n\n本次消耗Token：%d + %d = %d", usage.Input, usage.Output, usage.Input+usage.Output)
 			}
 			if !c.SendMarkdownImage(md) {
 				c.Send(message.Text(reply))

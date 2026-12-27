@@ -84,7 +84,7 @@ func startTask(c *rosm.Ctx) (context.Context, func(), bool) {
 		taskMu.Unlock()
 		defer func() { taskMu.Lock(); t.token = ""; taskMu.Unlock() }()
 		prompt := fmt.Sprintf("敏感操作待确认（5 分钟内，仅本会话主人）\n%s\n确认后，本对话后续所有敏感操作将自动同意，直至 //reset 或会话过期。\n回复 //确认 %s 或 //拒绝 %s", detail, token, token)
-		if !c.SendMarkdownImage(prompt) && c.Send(message.Text(prompt))["code"] != "0" {
+		if c.Send(message.Text(prompt))["code"] != "0" {
 			return errors.New("确认消息发送失败，未执行")
 		}
 		select {

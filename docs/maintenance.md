@@ -64,7 +64,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 
 - `p.LoadConfig()` 把文件字段合并到当前配置。解析失败时保留原值。`p.SaveConfig()` 先写临时文件，再替换配置。两者都返回错误，并发读写时由插件持锁。
 - `data/echo/config.json` 管理 `Font` 和 `Width`，默认宽度为 850。`data/time/config.json` 的 `AskTimeoutSeconds` 默认 60 秒。`data/图片/config.json` 统一配置 `Referer` 和 `Sources`，别名共用同一来源。修改后重启生效。
-- AI 正文含 Markdown 格式或超过 200 个 Unicode 码点时，`ctx.SendMarkdownImage` 调用 `echo.draw.mdnf`，返回 PNG 字节。消息绘制禁用嵌入图片加载，绘制或发送失败则回退到文本。token 统计不参与阈值判断。
+- ChatGPT 仅对最终 AI 回答尝试 Markdown 绘图。配置提示、控制消息、工具确认和错误信息直接发送纯文本。`ctx.SendMarkdownImage` 调用 `echo.draw.mdnf`，返回 PNG 字节。消息绘制禁用嵌入图片加载，绘制或发送失败则回退到文本。Token 统计仅附在绘图中。
 
 ### 插件数据库
 
