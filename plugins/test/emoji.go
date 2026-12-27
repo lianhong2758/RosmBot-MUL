@@ -1,9 +1,15 @@
 package test
 
 import (
+	"context"
 	"fmt"
+	"html"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
@@ -17,79 +23,101 @@ func init() {
 		Name:        "emoji",
 		Description: "将两个表情符号合成为一张新表情",
 	}).OnAllMessage().Usage("[emoji][emoji]").Block(true).SetRule(func(ctx *rosm.Ctx) bool {
-		if len(ctx.Message) == 2 {
-			r1 := face2emoji(ctx.Message[0])
-			if _, ok := emojis[r1]; !ok {
-				return false
-			}
-			r2 := face2emoji(ctx.Message[1])
-			if _, ok := emojis[r2]; !ok {
-				return false
-			}
-			ctx.Set("emojimix", []rune{r1, r2})
-			return true
+		pair, ok := emojiPair(ctx.Message, ctx.Text)
+		if ok {
+			ctx.Set("emojimix", pair)
 		}
-
-		r := []rune(ctx.Text)
-		if len(r) == 2 {
-			if _, ok := emojis[r[0]]; !ok {
-				return false
-			}
-			if _, ok := emojis[r[1]]; !ok {
-				return false
-			}
-			ctx.Set("emojimix", r)
-			return true
-		}
-		return false
-
+		return ok
 	}).Handle(func(ctx *rosm.Ctx) {
-		r, ok := rosm.GetState[[]rune](ctx, "emojimix")
-		if !ok || len(r) < 2 {
+		r, ok := rosm.GetState[[2]rune](ctx, "emojimix")
+		if !ok {
 			return
 		}
 		logrus.Debugln("[emojimix] match:", r)
 		r1, r2 := r[0], r[1]
-		u1 := fmt.Sprintf(bed, emojis[r1], r1, r1, r2)
-		u2 := fmt.Sprintf(bed, emojis[r2], r2, r2, r1)
-		logrus.Info("[emoji]", u1, " - ", u2)
-		resp1, err := http.Head(u1)
-		if err == nil {
-			resp1.Body.Close()
-			if resp1.StatusCode == http.StatusOK {
-				ctx.Send(message.Image("url://" + u1))
+		ctxTimeout, cancel := context.WithTimeout(ctx.Context(), 10*time.Second)
+		defer cancel()
+		for i := 0; i < 2; i++ {
+			url := fmt.Sprintf(bed, emojis[r1], r1, r1, r2)
+			req, err := http.NewRequestWithContext(ctxTimeout, http.MethodHead, url, nil)
+			if err != nil {
 				return
 			}
-		}
-		resp2, err := http.Head(u2)
-		if err == nil {
-			resp2.Body.Close()
-			if resp2.StatusCode == http.StatusOK {
-				ctx.Send(message.Image("url://" + u2))
+			resp, err := http.DefaultClient.Do(req)
+			if err == nil {
+				resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					ctx.Send(message.Image("url://" + url))
+					return
+				}
+			}
+			if r1 == r2 || ctxTimeout.Err() != nil {
 				return
 			}
+			r1, r2 = r2, r1
 		}
 	})
 }
-func face2emoji(face message.MessageSegment) rune {
-	if face.Type == "text" {
-		r := []rune(face.Data["text"])
-		if len(r) != 1 {
-			return 0
+
+// QQ 将系统表情嵌入文本，ext 是可选的描述，映射只依赖 faceId。
+var qqFaceTag = regexp.MustCompile(`^\\?<faceType\s*=\s*(?:1|"1")\s*,\s*faceId\s*=\s*"([0-9]+)"\s*(?:,\s*ext\s*=\s*"[^"<>]*"\s*)?>`)
+
+func emojiPair(msg message.Message, fallback string) ([2]rune, bool) {
+	var pair [2]rune
+	n := 0
+	add := func(r rune) bool {
+		if n == len(pair) || emojis[r] == 0 {
+			return false
 		}
-		return r[0]
+		pair[n] = r
+		n++
+		return true
 	}
-	if face.Type != "face" {
-		return 0
+	if len(msg) == 0 {
+		msg = message.Message{message.Text(fallback)}
 	}
-	id, err := strconv.Atoi(face.Data["id"])
+	for _, seg := range msg {
+		switch seg.Type {
+		case "face":
+			if !add(qqEmoji(seg.Data["id"])) {
+				return pair, false
+			}
+		case "text":
+			s := seg.Data["text"]
+			if strings.Contains(s, "&") {
+				s = html.UnescapeString(s)
+			}
+			for s = strings.TrimSpace(s); s != ""; s = strings.TrimSpace(s) {
+				if n == len(pair) {
+					return pair, false
+				}
+				if s[0] == '<' || s[0] == '\\' {
+					tag := qqFaceTag.FindStringSubmatch(s)
+					if tag == nil || !add(qqEmoji(tag[1])) {
+						return pair, false
+					}
+					s = s[len(tag[0]):]
+				} else {
+					r, size := utf8.DecodeRuneInString(s)
+					if !add(r) {
+						return pair, false
+					}
+					s = strings.TrimPrefix(s[size:], "\ufe0f")
+				}
+			}
+		default:
+			return pair, false
+		}
+	}
+	return pair, n == len(pair)
+}
+
+func qqEmoji(id string) rune {
+	i, err := strconv.Atoi(id)
 	if err != nil {
 		return 0
 	}
-	if r, ok := qqface[id]; ok {
-		return r
-	}
-	return 0
+	return qqface[i]
 }
 
 var emojis = map[rune]int64{
