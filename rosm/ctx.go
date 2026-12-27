@@ -17,6 +17,7 @@ type Ctx struct {
 	engine *Engine
 	parent context.Context
 	state  sync.Map
+	reply  *replyCache
 	denied Permission
 	on     bool
 }
@@ -67,6 +68,9 @@ func NewCtx(bot Bot, event Event) *Ctx {
 		event.IsPrivate = true
 	}
 	ctx := &Ctx{Bot: bot, Event: event}
+	if event.ReplyID != "" {
+		ctx.reply = new(replyCache)
+	}
 	if b, ok := bot.(interface{ Engine() *Engine }); ok {
 		ctx.engine = b.Engine()
 	}
@@ -86,7 +90,7 @@ func (ctx *Ctx) Err() error { return ctx.Context().Err() }
 
 // WithContext 保留事件，创建独立的匹配和临时状态。
 func (ctx *Ctx) WithContext(parent context.Context) *Ctx {
-	return &Ctx{engine: ctx.engine, Bot: ctx.Bot, Event: ctx.Event, parent: parent}
+	return &Ctx{engine: ctx.engine, Bot: ctx.Bot, Event: ctx.Event, parent: parent, reply: ctx.reply}
 }
 
 func (ctx *Ctx) Card() *BotCard { return ctx.Bot.Card() }

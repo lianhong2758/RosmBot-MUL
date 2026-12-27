@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
@@ -15,19 +16,41 @@ type AttachmentResolver interface {
 	ResolveAttachment(*Ctx, message.MessageSegment) string
 }
 
-func (ctx *Ctx) hasSegment(kinds ...string) bool {
-	for _, seg := range ctx.Message {
-		if slices.Contains(kinds, seg.Type) {
-			return true
-		}
-	}
-	return false
+// ReplyResolver 按需读取直接引用的消息，引用不可用时返回 nil。
+type ReplyResolver interface {
+	ResolveReply(*Ctx) message.Message
 }
 
-// GetImages 按正文顺序返回全部图片地址。无图片时返回 nil, nil。
+type replyCache struct {
+	once    sync.Once
+	message message.Message
+}
+
+func (ctx *Ctx) replyMessage() message.Message {
+	if ctx.ReplyID == "" {
+		return nil
+	}
+	resolver, ok := ctx.Bot.(ReplyResolver)
+	if !ok {
+		return nil
+	}
+	// 同一事件的等待规则和多次附件查询共用一次平台请求。
+	if ctx.reply == nil {
+		return resolver.ResolveReply(ctx)
+	}
+	ctx.reply.once.Do(func() { ctx.reply.message = resolver.ResolveReply(ctx) })
+	return ctx.reply.message
+}
+
+func (ctx *Ctx) hasSegment(kinds ...string) bool {
+	matches := func(seg message.MessageSegment) bool { return slices.Contains(kinds, seg.Type) }
+	return slices.ContainsFunc(ctx.Message, matches) || slices.ContainsFunc(ctx.replyMessage(), matches)
+}
+
+// GetImages 依次返回正文和直接引用消息中的图片地址。无图片时返回 nil, nil。
 func (ctx *Ctx) GetImages() ([]string, error) { return ctx.attachmentURLs("image") }
 
-// GetFiles 按正文顺序返回全部文件地址，包括上传通知中的文件。
+// GetFiles 依次返回正文和直接引用消息中的文件地址，包括上传通知中的文件。
 func (ctx *Ctx) GetFiles() ([]string, error) { return ctx.attachmentURLs("file") }
 
 // Attachment 保留上传时的类型、文件名和解析后的下载地址。
@@ -35,7 +58,7 @@ type Attachment struct {
 	Kind, Name, URL string
 }
 
-// GetAttachments 按消息顺序解析所有图片和文件。
+// GetAttachments 依次解析正文和直接引用消息中的图片和文件，各自保留原顺序。
 func (ctx *Ctx) GetAttachments() ([]Attachment, error) {
 	return ctx.attachments("image", "file")
 }
@@ -54,7 +77,11 @@ func (ctx *Ctx) attachmentURLs(kind string) ([]string, error) {
 
 func (ctx *Ctx) attachments(kinds ...string) ([]Attachment, error) {
 	var parts []Attachment
-	for _, seg := range ctx.Message {
+	segments := ctx.Message
+	if reply := ctx.replyMessage(); len(reply) > 0 {
+		segments = slices.Concat(segments, reply)
+	}
+	for _, seg := range segments {
 		if !slices.Contains(kinds, seg.Type) {
 			continue
 		}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
+	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
 type Entry struct {
@@ -28,6 +29,7 @@ type packet struct {
 }
 
 type wireEvent struct {
+	id   string
 	seq  uint64
 	data []byte
 }
@@ -50,6 +52,9 @@ func (hub *eventHub) publish(event packet) {
 		return
 	}
 	wire := wireEvent{seq: event.Seq, data: data}
+	if event.Message != nil {
+		wire.id = event.Message.ID
+	}
 	hub.history = append(hub.history, wire)
 	hub.bytes += len(data)
 	for len(hub.history) > 300 || hub.bytes > 8<<20 {
@@ -87,4 +92,27 @@ func (hub *eventHub) subscribe(after uint64) ([]wireEvent, chan wireEvent, func(
 		}
 	}
 	return history, client, func() { hub.Lock(); defer hub.Unlock(); delete(hub.clients, client) }
+}
+
+// ResolveReply 从本地事件历史中读取同一会话的引用。
+func (bot *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
+	hub := &bot.hub
+	hub.Lock()
+	var data []byte
+	for i := len(hub.history) - 1; i >= 0; i-- {
+		if hub.history[i].id == ctx.ReplyID {
+			data = hub.history[i].data
+			break
+		}
+	}
+	hub.Unlock()
+	var event packet
+	if json.Unmarshal(data, &event) != nil || event.Message == nil {
+		return nil
+	}
+	entry := event.Message
+	if entry.GroupID != ctx.GroupID || entry.GuildID != ctx.GuildID {
+		return nil
+	}
+	return entry.Segments
 }

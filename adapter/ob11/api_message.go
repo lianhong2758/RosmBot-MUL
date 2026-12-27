@@ -104,6 +104,15 @@ func DeleteMessage(ctx *rosm.Ctx, messageID string) {
 	})
 }
 
+// ResolveReply 只解析引用的消息段，不依赖发送者资料。
+func (b *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
+	rsp, err := Call(ctx, "get_msg", Params{"message_id": ctx.ReplyID})
+	if err != nil {
+		return nil
+	}
+	return ParseMessage([]byte(rsp.Data.Get("message").Raw))
+}
+
 // GetMessage 获取消息
 // https://github.com/botuniverse/onebot-11/blob/master/api/public.md#get_msg-%E8%8E%B7%E5%8F%96%E6%B6%88%E6%81%AF
 //

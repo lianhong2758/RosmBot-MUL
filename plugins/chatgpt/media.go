@@ -23,16 +23,14 @@ func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 	q := strings.TrimSpace(raw)
 	const prompt = "请发送文件/图片继续"
 	const timeout = 5 * time.Minute
-	images, err := c.GetImages()
+	attachments, err := c.GetAttachments()
 	if err != nil {
 		return msg{}, err
 	}
 	m := text("user", q)
 	// 只匹配原始指令，避免上传说明或附件文字触发搜索。
 	m.Search = strings.HasPrefix(raw, "搜索")
-	for _, address := range images {
-		m.Attachments = append(m.Attachments, inputPart{Type: "input_image", ImageURL: address})
-	}
+	m.addAttachments(attachments)
 	rest, upload := strings.CutPrefix(q, "图片")
 	if !upload {
 		rest, upload = strings.CutPrefix(q, "文件")
@@ -48,13 +46,7 @@ func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 		if err != nil {
 			return msg{}, err
 		}
-		for _, a := range attachments {
-			if a.Kind == "image" || imageFile(a) {
-				m.Attachments = append(m.Attachments, inputPart{Type: "input_image", ImageURL: a.URL})
-			} else {
-				m.Attachments = append(m.Attachments, inputPart{Type: "input_file", FileURL: a.URL})
-			}
-		}
+		m.addAttachments(attachments)
 		caption, _ := rosm.MatchText(next.Message, nil)
 		m.Content = strings.TrimSpace(q + "\n" + strings.TrimSpace(caption))
 	}
@@ -62,6 +54,16 @@ func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 		return msg{}, errors.New("请在 // 后输入内容")
 	}
 	return m, nil
+}
+
+func (m *msg) addAttachments(attachments []rosm.Attachment) {
+	for _, a := range attachments {
+		if a.Kind == "image" || imageFile(a) {
+			m.Attachments = append(m.Attachments, inputPart{Type: "input_image", ImageURL: a.URL})
+		} else {
+			m.Attachments = append(m.Attachments, inputPart{Type: "input_file", FileURL: a.URL})
+		}
+	}
 }
 
 // 平台可能将原图作为普通文件上传。优先使用文件名，缺少扩展名时再看下载路径。

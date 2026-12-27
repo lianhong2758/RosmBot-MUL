@@ -3,6 +3,7 @@ package qq
 import (
 	"cmp"
 	"encoding/json"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -73,6 +74,25 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		return nil
 	}
 	// 附件也属于正文，避免将纯图片消息识别成单独唤醒。
+	e.Message = appendAttachments(e.Message, attachments)
+	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
+	return rosm.NewCtx(c, e)
+}
+
+// ResolveReply 频道消息通过当前频道的消息接口读取附件。
+func (c *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
+	if ctx.GuildID == "" {
+		return nil
+	}
+	path := "/channels/" + url.PathEscape(ctx.GroupID) + "/messages/" + url.PathEscape(ctx.ReplyID)
+	var raw RawGuildMessage
+	if c.call(ctx.Context(), "GET", path, nil, &raw) != nil {
+		return nil
+	}
+	return appendAttachments(nil, raw.Attachments)
+}
+
+func appendAttachments(body message.Message, attachments []attachment) message.Message {
 	for _, a := range attachments {
 		kind := "file"
 		if strings.HasPrefix(strings.ToLower(a.ContentType), "image/") {
@@ -84,10 +104,9 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		} else if address != "" && !strings.Contains(address, ":") {
 			address = "https://" + address
 		}
-		e.Message = append(e.Message, message.MessageSegment{Type: kind, Data: message.H{"url": address, "file": address, "name": a.Filename}})
+		body = append(body, message.MessageSegment{Type: kind, Data: message.H{"url": address, "file": address, "name": a.Filename}})
 	}
-	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
-	return rosm.NewCtx(c, e)
+	return body
 }
 
 func guildMessage(raw *RawGuildMessage, self string) (message.Message, bool) {
