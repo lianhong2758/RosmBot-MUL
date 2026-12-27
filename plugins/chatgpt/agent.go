@@ -106,7 +106,7 @@ func complete(ctx context.Context, c config, input []any, tools bool) (responseT
 		"reasoning": map[string]string{"effort": c.DefaultEffort},
 	}
 	if tools {
-		body["tools"] = toolkit.Definitions
+		body["tools"] = toolkit.Definitions(c.WebSearch)
 		body["include"] = []string{"reasoning.encrypted_content"}
 	}
 	var res struct {
@@ -153,7 +153,7 @@ func complete(ctx context.Context, c config, input []any, tools bool) (responseT
 	turn.Content = strings.Join(parts, "\n")
 	return turn, nil
 }
-func (m msg) input() any {
+func (m msg) input(images *[]string) any {
 	if len(m.Attachments) == 0 {
 		return m
 	}
@@ -161,15 +161,31 @@ func (m msg) input() any {
 	if m.Content != "" {
 		parts = append(parts, inputPart{Type: "input_text", Text: m.Content})
 	}
-	return map[string]any{"role": m.Role, "content": append(parts, m.Attachments...)}
+	for _, part := range m.Attachments {
+		if images != nil && m.Role == "user" && part.Type == "input_image" {
+			*images = append(*images, part.ImageURL)
+			parts = append(parts, inputPart{Type: "input_text", Text: fmt.Sprintf("[image:%d]", len(*images))})
+		}
+		parts = append(parts, part)
+	}
+	return map[string]any{"role": m.Role, "content": parts}
 }
 
 func run(ctx context.Context, c config, history []msg, q msg, master bool) (string, error) {
 	messages := make([]any, 0, len(history)+1)
-	for _, m := range history {
-		messages = append(messages, m.input())
+	// 按实际提交的顺序编号，历史被压缩后不会引用已经移除的附件。
+	var images []string
+	var refs *[]string
+	if master {
+		refs = &images
 	}
-	messages = append(messages, q.input())
+	for _, m := range history {
+		messages = append(messages, m.input(refs))
+	}
+	messages = append(messages, q.input(refs))
+	if len(images) > 0 {
+		ctx = tools.WithImages(ctx, images)
+	}
 	budget := 16
 	for i := 0; i < 9; i++ {
 		enabled := master && i < 8 && budget > 0

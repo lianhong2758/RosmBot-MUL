@@ -11,7 +11,9 @@
 - `//reset` 只重置发送人在当前房间的对话，以纯文本回复。
 - 会话按平台、机器人、频道、房间、用户和私聊标志隔离。内存保存，重启即清空。空闲满一小时即失效，每分钟回收。
 - 主人可以在对话中直接要求工具操作，例如 `//搜索 Go 官方发布说明，把要点写进 notes.md`。群内回复所有人可见。
-- 主人可发送 `//把 output/report.pdf 作为文件发给我` 或 `//把 chart.png 作为图片发出来`。SendMedia 只读取 `data/chatgpt/workspace` 内的非空普通文件，目标固定为当前会话。文件最多 8 MiB，图片最多 4 MiB，支持 PNG、JPEG、GIF、WebP，单边不超过 8192 像素、总计不超过 1600 万像素。QQ 频道仅支持图片，OB11 文件发送需实现支持 Base64 的 upload_group_file 或 upload_private_file。
+- 主人可发送 `//把 output/report.pdf 作为文件发给我` 或 `//把 chart.png 作为图片发出来`。发送本地文件时，SendMedia 只读取 `data/chatgpt/workspace` 内的非空普通文件，目标固定为当前会话。文件最多 8 MiB，图片最多 4 MiB，支持 PNG、JPEG、GIF、WebP，单边不超过 8192 像素、总计不超过 1600 万像素。QQ 频道仅支持图片，OB11 文件发送需实现支持 Base64 的 upload_group_file 或 upload_private_file。
+
+主人可附图发送 `//把这张图片发回来`，或稍后发送 `//重发上次的第二张图`。支持以文件形式上传的图片。SendMedia 通过当前请求中的图片编号（如 `image:2`）读取原图，沿用发送确认、图片大小和格式限制，不写入共享工作目录。仅支持仍在对话上下文中的有效公网图片链接，链接过期时请重新上传。
 
 ## 主人命令
 
@@ -20,7 +22,7 @@
 | 命令 | 效果 |
 | --- | --- |
 | 设置 OpenAI apikey <密钥> | 更新全局配置，不回显密钥 |
-| 获取模型列表 | 请求 /v1/models 并更新全局缓存 |
+| 获取模型列表 | 请求 /v1/models，更新全局缓存并直接列出模型 |
 | 查看模型列表 | 显示本房间模型、思考等级及缓存列表 |
 | 设置模型 gpt-6-luna l | 设置本房间模型，省略等级时使用 DefaultEffort |
 | 添加预设 助手 请用中文简短回答 | 创建或覆盖共享模板，正文可以留空或换行 |
@@ -37,7 +39,7 @@
 - data/chatgpt/config.json 中 Apikey 全局共用。ProxyURL 默认为 https://aeroaxiom.space/v1，使用 OpenAI 兼容的 Responses API（POST /v1/responses，store=false）。Mode 默认为 gpt-6-luna，DefaultEffort 默认为 low。旧配置中的 ReasoningEffort 字段仅保留兼容，不作为新默认值。
 - ContextBytes 默认 96000，以 UTF-8 字节数估算上下文大小。触发压缩时由当前模型摘要较早的问答，保留近期问答，摘要失败时截取最近原文。摘要会产生额外 API 调用。首次请求遇到上下文超限时会缩减历史重试一次，已执行工具后不会自动重放。
 - 通过 `en.DB()` 在共享库 `data/regulate/settings.db` 保存全局模型列表和预设，使用 `db.Room(ctx)` 保存房间模型、思考等级和预设绑定。`config/rosm.json` 中 `DBSeparateByBot` 默认关闭，开启后同平台账号分别保存房间设置。私聊按用户区分。请保持启动工作目录一致，迁移时在停机后备份共享库和 data/chatgpt 目录。//reset 和会话过期不影响房间设置。旧版 preset 目录中的文件不会自动导入。
-- tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、Bash、WebFetch。WebFetch 由机器人直接读取指定公网 HTTP/HTTPS 网页，仅允许 80 和 443 端口，最多读取 2 MiB，提取正文交给模型处理。主人对话使用接口原生 web_search 实时联网，搜索由服务端执行，可能产生额外费用。普通用户和摘要请求不发送工具。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次本地工具调用。
+- tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、Bash、WebFetch。WebFetch 由机器人直接读取指定公网 HTTP/HTTPS 网页，仅允许 80 和 443 端口，最多读取 2 MiB，提取正文交给模型处理。`WebSearch` 默认为 `false`，主人对话不提供原生搜索工具。将 `data/chatgpt/config.json` 中的 `"WebSearch": false` 改为 `true` 并重启后启用服务端 `web_search`，可能产生额外费用。此开关不影响 WebFetch 读取指定网址。普通用户和摘要请求不发送工具。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次本地工具调用。
 
 
 ## 确认与停止

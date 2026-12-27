@@ -13,10 +13,11 @@ import (
 )
 
 type Registry struct {
-	set         tool.ToolSet
-	workspace   string
-	functions   map[string]tool.CallableTool
-	Definitions []any
+	set           tool.ToolSet
+	workspace     string
+	functions     map[string]tool.CallableTool
+	functionsOnly []any
+	withSearch    []any
 }
 
 func (r *Registry) Close() error { return r.set.Close() }
@@ -32,7 +33,7 @@ func New(dir string) (*Registry, error) {
 	r := &Registry{workspace: dir}
 	r.set = set
 	r.functions = map[string]tool.CallableTool{}
-	r.Definitions = []any{map[string]any{"type": "web_search", "external_web_access": true}}
+
 	for _, t := range set.Tools(context.Background()) {
 		d := t.Declaration()
 		switch d.Name {
@@ -50,14 +51,22 @@ func New(dir string) (*Registry, error) {
 		r.register(fn)
 	}
 	r.register(sendMedia{workspace: dir})
+	r.withSearch = append([]any{map[string]any{"type": "web_search", "external_web_access": true}}, r.functionsOnly...)
 	return r, nil
+}
+
+func (r *Registry) Definitions(webSearch bool) []any {
+	if webSearch {
+		return r.withSearch
+	}
+	return r.functionsOnly
 }
 
 // register 在初始化时同时登记本地执行器和 Responses API 工具声明。
 func (r *Registry) register(fn tool.CallableTool) {
 	d := fn.Declaration()
 	r.functions[d.Name] = fn
-	r.Definitions = append(r.Definitions, map[string]any{
+	r.functionsOnly = append(r.functionsOnly, map[string]any{
 		"type": "function", "name": d.Name, "description": d.Description,
 		"parameters": d.InputSchema, "strict": false,
 	})

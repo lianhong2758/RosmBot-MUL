@@ -28,6 +28,10 @@ func authorize(ctx context.Context, name, args string, ask func(context.Context,
 		if err != nil {
 			return err
 		}
+		if in.Index > 0 {
+			detail = fmt.Sprintf("将当前对话中的第 %d 张图片重发到当前会话，群内所有人可见", in.Index)
+			break
+		}
 		detail = fmt.Sprintf("将 %q 作为%s发送到当前会话，群内所有人可见", in.Path, map[string]string{"image": "图片", "file": "文件"}[in.Kind])
 	case "Write", "Edit":
 		var in struct {

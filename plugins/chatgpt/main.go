@@ -24,6 +24,7 @@ const plugin = "chatgpt"
 type config struct {
 	Apikey, ProxyURL, Mode, DefaultEffort string
 	ContextBytes                          int
+	WebSearch                             bool
 	// 保留旧配置，修改密钥时不丢失原有字段。
 	Tools, MCPServers json.RawMessage `json:",omitempty"`
 	ReasoningEffort   string          `json:",omitempty"`
@@ -121,7 +122,7 @@ func manage(c *rosm.Ctx, cmd, args string) string {
 		if db.Set("models", ids) != nil {
 			return "保存模型列表失败"
 		}
-		return fmt.Sprintf("已更新 %d 个模型，发送「查看模型列表」查看", len(ids))
+		return fmt.Sprintf("已更新 %d 个模型：\n%s", len(ids), strings.Join(ids, "\n"))
 	}
 	roomDB := db.Room(c)
 	name, rest := split(args)
@@ -316,7 +317,7 @@ func init() {
 		c.Send(message.Text("已更新全局 OpenAI 密钥"))
 	})
 	en.OnCommand("获取模型列表").Require(rosm.Master).NoAt().
-		Description("从接口更新模型缓存").
+		Description("从接口获取、缓存并显示模型列表").
 		Handle(managementHandler("获取模型列表"))
 
 	en.OnCommand("查看模型列表").Require(rosm.Master).NoAt().
