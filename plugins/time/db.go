@@ -1,6 +1,7 @@
 package time
 
 import (
+	"crypto/sha256"
 	"database/sql"
 
 	log "github.com/sirupsen/logrus"
@@ -28,13 +29,31 @@ func (db *model) init(conn *sql.DB) error {
 const columns = "Key, RoomKey, Types, Word, Time, UserID, BotID"
 
 func (db *model) Insert(m *mode) error {
-	_, err := db.sql.Exec("INSERT OR REPLACE INTO time ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?)", m.Key, m.RoomKey, m.Types, m.Word, m.Time, m.UserID, m.BotID)
+	res, err := db.sql.Exec(`INSERT INTO time (`+columns+`) VALUES (?, ?, ?, ?, ?, ?, ?)
+ ON CONFLICT(Key) DO UPDATE SET (RoomKey,Types,Word,Time,UserID,BotID) =
+ (excluded.RoomKey,excluded.Types,excluded.Word,excluded.Time,excluded.UserID,excluded.BotID)
+ WHERE (RoomKey,Types,Word,Time,UserID,BotID) IS NOT
+ (excluded.RoomKey,excluded.Types,excluded.Word,excluded.Time,excluded.UserID,excluded.BotID)`, m.Key, m.RoomKey, m.Types, m.Word, m.Time, m.UserID, m.BotID)
+	if err == nil {
+		logTaskChange(res, "写入", m.Key)
+	}
 	return err
 }
 
 func (db *model) Delete(key string) error {
-	_, err := db.sql.Exec("DELETE FROM time WHERE Key = ?", key)
+	res, err := db.sql.Exec("DELETE FROM time WHERE Key = ?", key)
+	if err == nil {
+		logTaskChange(res, "删除", key)
+	}
 	return err
+}
+
+// 任务键包含完整指令，日志仅使用短摘要关联同一任务。
+func logTaskChange(res sql.Result, action, key string) {
+	if n, _ := res.RowsAffected(); n > 0 {
+		id := sha256.Sum256([]byte(key))
+		log.Infof("[数据库] 插件=time 表=time %s任务=%x", action, id[:6])
+	}
 }
 
 func (m *mode) scan(row interface{ Scan(...any) error }) error {

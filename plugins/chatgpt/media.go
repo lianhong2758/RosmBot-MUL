@@ -14,12 +14,13 @@ import (
 func question(c *rosm.Ctx) string {
 	body, _ := rosm.MatchText(c.Message, nil)
 	if q, ok := strings.CutPrefix(strings.TrimSpace(body), "//"); ok {
-		return strings.TrimSpace(q)
+		return q
 	}
-	return strings.TrimSpace(c.Arg(1))
+	return c.Arg(1)
 }
 
-func collectInput(c *rosm.Ctx, q string) (msg, error) {
+func collectInput(c *rosm.Ctx, raw string) (msg, error) {
+	q := strings.TrimSpace(raw)
 	const prompt = "请发送文件/图片继续"
 	const timeout = 5 * time.Minute
 	images, err := c.GetImages()
@@ -27,6 +28,8 @@ func collectInput(c *rosm.Ctx, q string) (msg, error) {
 		return msg{}, err
 	}
 	m := text("user", q)
+	// 只匹配原始指令，避免上传说明或附件文字触发搜索。
+	m.Search = strings.HasPrefix(raw, "搜索")
 	for _, address := range images {
 		m.Attachments = append(m.Attachments, inputPart{Type: "input_image", ImageURL: address})
 	}

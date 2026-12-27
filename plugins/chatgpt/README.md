@@ -34,12 +34,24 @@
 
 思考等级支持 n / none、min / minimal、l / low、m / medium、h / high、x 或 xh / xhigh。具体可用等级由接口和模型决定。
 
+## 联网搜索
+
+在 `data/chatgpt/config.json` 中设置 `"WebSearch": "manual"`，修改后重启生效。旧版布尔值需改为字符串。
+
+| 模式 | 主人对话中的原生 `web_search` |
+| --- | --- |
+| `off` | 完全关闭，即使发送 `//搜索` 也不提供 |
+| `manual`（默认） | 仅当本条指令以 `//搜索` 开头时提供，例如 `//搜索 今天的新闻`。后续普通消息不会沿用 |
+| `auto` | 每轮都提供，由模型自行判断是否搜索 |
+
+提供工具不保证模型一定执行搜索。搜索由服务端执行，可能产生额外费用。此设置不影响 WebFetch 读取指定网址。普通用户和摘要请求均不提供搜索工具。
+
 ## 配置与数据
 
 - data/chatgpt/config.json 中 Apikey 全局共用。ProxyURL 默认为 https://aeroaxiom.space/v1，使用 OpenAI 兼容的 Responses API（POST /v1/responses，store=false）。Mode 默认为 gpt-6-luna，DefaultEffort 默认为 low。旧配置中的 ReasoningEffort 字段仅保留兼容，不作为新默认值。
 - ContextBytes 默认 96000，以 UTF-8 字节数估算上下文大小。触发压缩时由当前模型摘要较早的问答，保留近期问答，摘要失败时截取最近原文。摘要会产生额外 API 调用。首次请求遇到上下文超限时会缩减历史重试一次，已执行工具后不会自动重放。
 - 通过 `en.DB()` 在共享库 `data/regulate/settings.db` 保存全局模型列表和预设，使用 `db.Room(ctx)` 保存房间模型、思考等级和预设绑定。`config/rosm.json` 中 `DBSeparateByBot` 默认关闭，开启后同平台账号分别保存房间设置。私聊按用户区分。请保持启动工作目录一致，迁移时在停机后备份共享库和 data/chatgpt 目录。//reset 和会话过期不影响房间设置。旧版 preset 目录中的文件不会自动导入。
-- tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、Bash、WebFetch。WebFetch 由机器人直接读取指定公网 HTTP/HTTPS 网页，仅允许 80 和 443 端口，最多读取 2 MiB，提取正文交给模型处理。`WebSearch` 默认为 `false`，主人对话不提供原生搜索工具。将 `data/chatgpt/config.json` 中的 `"WebSearch": false` 改为 `true` 并重启后启用服务端 `web_search`，可能产生额外费用。此开关不影响 WebFetch 读取指定网址。普通用户和摘要请求不发送工具。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次本地工具调用。
+- tRPC claudecode 仅开放 Read、Write、Edit、Glob、Grep、Bash、WebFetch。WebFetch 由机器人直接读取指定公网 HTTP/HTTPS 网页，仅允许 80 和 443 端口，最多读取 2 MiB，提取正文交给模型处理。普通用户和摘要请求不发送工具。文件工作目录 data/chatgpt/workspace 由所有主人共享，请勿放入密钥或指向外部的符号链接。工具结果会提供给模型服务商。单轮最多 8 批、16 次本地工具调用。
 
 
 ## 确认与停止

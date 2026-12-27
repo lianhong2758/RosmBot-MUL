@@ -24,13 +24,13 @@ const plugin = "chatgpt"
 type config struct {
 	Apikey, ProxyURL, Mode, DefaultEffort string
 	ContextBytes                          int
-	WebSearch                             bool
+	WebSearch                             string
 	// 保留旧配置，修改密钥时不丢失原有字段。
 	Tools, MCPServers json.RawMessage `json:",omitempty"`
 	ReasoningEffort   string          `json:",omitempty"`
 }
 
-var cfg = config{ProxyURL: "https://aeroaxiom.space/v1", Mode: "gpt-6-luna", DefaultEffort: "low", ContextBytes: 96000}
+var cfg = config{ProxyURL: "https://aeroaxiom.space/v1", Mode: "gpt-6-luna", DefaultEffort: "low", ContextBytes: 96000, WebSearch: "manual"}
 var settingsMu sync.Mutex
 
 type room struct {

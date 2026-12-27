@@ -24,6 +24,7 @@ type inputPart struct {
 }
 
 type msg struct {
+	Search      bool        `json:"-"`
 	Attachments []inputPart `json:"-"`
 	Role        string      `json:"role"`
 	Content     string      `json:"content"`
@@ -100,13 +101,13 @@ type tokenUsage struct {
 	missing bool
 }
 
-func complete(ctx context.Context, c config, input []any, tools bool) (responseTurn, error) {
+func complete(ctx context.Context, c config, input []any, definitions []any) (responseTurn, error) {
 	body := map[string]any{
 		"model": c.Mode, "input": input, "store": false,
 		"reasoning": map[string]string{"effort": c.DefaultEffort},
 	}
-	if tools {
-		body["tools"] = toolkit.Definitions(c.WebSearch)
+	if len(definitions) > 0 {
+		body["tools"] = definitions
 		body["include"] = []string{"reasoning.encrypted_content"}
 	}
 	var res struct {
@@ -186,10 +187,16 @@ func run(ctx context.Context, c config, history []msg, q msg, master bool) (stri
 	if len(images) > 0 {
 		ctx = tools.WithImages(ctx, images)
 	}
+	var definitions []any
+	if master {
+		definitions = toolkit.Definitions(c.WebSearch == "auto" || c.WebSearch == "manual" && q.Search)
+	}
 	budget := 16
 	for i := 0; i < 9; i++ {
-		enabled := master && i < 8 && budget > 0
-		m, err := complete(ctx, c, messages, enabled)
+		if i >= 8 || budget == 0 {
+			definitions = nil
+		}
+		m, err := complete(ctx, c, messages, definitions)
 		if err != nil {
 			// 已执行过工具时不能自动重放，否则可能重复写文件。
 			if i > 0 && errors.Is(err, errContextOverflow) {
@@ -203,7 +210,7 @@ func run(ctx context.Context, c config, history []msg, q msg, master bool) (stri
 			}
 			return m.Content, nil
 		}
-		if !enabled || len(m.Calls) > budget {
+		if len(definitions) == 0 || len(m.Calls) > budget {
 			return "", errors.New("没有工具权限或调用次数超限")
 		}
 		// 不依赖服务端保存对话，按原顺序回传搜索、推理及函数调用项。

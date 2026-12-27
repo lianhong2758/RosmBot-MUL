@@ -7,7 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"strings"
+
+	log "github.com/sirupsen/logrus"
 )
 
 // Store 是可复制的插件数据库句柄。注册时可保存句柄，OnStart 起可读写。
@@ -18,6 +21,7 @@ type Store struct {
 	scope, id string
 	ctx       context.Context
 	tx        *sql.Tx
+	changes   *[]string
 }
 
 // DB 始终绑定框架共享库，插件之间按名称隔离。
@@ -134,6 +138,10 @@ func GetOr[T any](s Store, key string, fallback T) T {
 }
 
 func (s Store) Set(key string, v any) error {
+	return s.set(key, v, nil)
+}
+
+func (s Store) set(key string, v any, before []byte) error {
 	q, err := s.executor()
 	if err != nil {
 		return err
@@ -142,8 +150,11 @@ func (s Store) Set(key string, v any) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(s.ctx, `INSERT INTO `+s.table+`(plugin,scope,scope_key,key,value) VALUES(?,?,?,?,?)
- ON CONFLICT(plugin,scope,scope_key,key) DO UPDATE SET value=excluded.value`, s.plugin.Name(), s.scope, s.id, key, string(data))
+	res, err := q.ExecContext(s.ctx, `INSERT INTO `+s.table+`(plugin,scope,scope_key,key,value) VALUES(?,?,?,?,?)
+ ON CONFLICT(plugin,scope,scope_key,key) DO UPDATE SET value=excluded.value WHERE value<>excluded.value`, s.plugin.Name(), s.scope, s.id, key, string(data))
+	if err == nil {
+		s.recordChange(res, "写入", key, before, data)
+	}
 	return err
 }
 
@@ -152,8 +163,36 @@ func (s Store) Delete(key string) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(s.ctx, "DELETE FROM "+s.table+" WHERE plugin=? AND scope=? AND scope_key=? AND key=?", s.plugin.Name(), s.scope, s.id, key)
+	res, err := q.ExecContext(s.ctx, "DELETE FROM "+s.table+" WHERE plugin=? AND scope=? AND scope_key=? AND key=?", s.plugin.Name(), s.scope, s.id, key)
+	if err == nil {
+		s.recordChange(res, "删除", key, nil, nil)
+	}
 	return err
+}
+
+// 作用域派生的 Store 共用事务日志，提交前不对外输出。
+func (s Store) recordChange(res sql.Result, action, key string, before, after []byte) {
+	if !log.IsLevelEnabled(log.InfoLevel) {
+		return
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return
+	}
+	scope := s.scope
+	if s.id != "" {
+		scope += " " + s.id
+	}
+	line := fmt.Sprintf("[数据库] 插件=%q 表=%q 作用域=%s %s键=%q", s.plugin.Name(), s.table, scope, action, key)
+	if before != nil {
+		if fields := changedFields(before, after); len(fields) > 0 {
+			line += fmt.Sprintf(" 修改字段=%q", fields)
+		}
+	}
+	if s.changes != nil {
+		*s.changes = append(*s.changes, line)
+	} else {
+		log.Info(line)
+	}
 }
 
 // Transaction 回调内只使用传入的 tx 及其派生作用域。返回错误或 panic 时回滚。
@@ -171,10 +210,17 @@ func (s Store) Transaction(fn func(tx Store) error) error {
 	}
 	defer tx.Rollback()
 	s.tx = tx
+	s.changes = new([]string)
 	if err = fn(s); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	for _, line := range *s.changes {
+		log.Info(line)
+	}
+	return nil
 }
 
 // Update 原子读取、修改并保存。不存在时从 T 的零值开始。
@@ -191,10 +237,14 @@ func UpdateE[T any](s Store, key string, fn func(*T) error) error {
 	if err := s.Load(key, &v); err != nil {
 		return err
 	}
+	var before []byte
+	if log.IsLevelEnabled(log.InfoLevel) && reflect.TypeFor[T]().Kind() == reflect.Struct {
+		before, _ = json.Marshal(v)
+	}
 	if err := fn(&v); err != nil {
 		return err
 	}
-	return s.Set(key, v)
+	return s.set(key, v, before)
 }
 
 func (s Store) Incr(key string, delta int64) (int64, error) {

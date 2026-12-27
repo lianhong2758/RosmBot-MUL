@@ -1,12 +1,14 @@
 package rosm
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 
 	"github.com/lianhong2758/RosmBot-MUL/kanban"
 	"github.com/sirupsen/logrus"
@@ -89,7 +91,12 @@ func (p *PluginNode) LoadConfig() error {
 	if err = json.Unmarshal(data, next.Interface()); err != nil {
 		return err
 	}
+	snapshot, err := json.Marshal(next.Interface())
+	if err != nil {
+		return err
+	}
 	dst.Set(next.Elem())
+	p.configSnapshot = snapshot
 	return nil
 }
 
@@ -98,7 +105,20 @@ func (p *PluginNode) SaveConfig() error {
 	if _, err := p.configValue(); err != nil {
 		return err
 	}
-	return CreateConfig(p.configPath(), p.meta.Config)
+	next, err := json.Marshal(p.meta.Config)
+	if err != nil {
+		return err
+	}
+	if err = CreateConfig(p.configPath(), json.RawMessage(next)); err != nil {
+		return err
+	}
+	if p.configSnapshot != nil && !bytes.Equal(p.configSnapshot, next) {
+		if fields := changedFields(p.configSnapshot, next); len(fields) > 0 {
+			logrus.Infof("[配置] 插件=%q 修改字段=%q", p.Name(), fields)
+		}
+	}
+	p.configSnapshot = next
+	return nil
 }
 
 // adapter config 路径./config
@@ -154,4 +174,24 @@ func GetRandBotName() string {
 		return "机器人"
 	}
 	return config.BotName[rand.IntN(len(config.BotName))]
+}
+
+// 只记录发生变化的顶层字段名，不把密钥、预设正文等值写入日志。
+func changedFields(before, after []byte) []string {
+	var old, next map[string]json.RawMessage
+	if json.Unmarshal(before, &old) != nil || json.Unmarshal(after, &next) != nil {
+		return nil
+	}
+	var fields []string
+	for k, v := range next {
+		if !bytes.Equal(old[k], v) {
+			fields = append(fields, k)
+		}
+		delete(old, k)
+	}
+	for k := range old {
+		fields = append(fields, k)
+	}
+	sort.Strings(fields)
+	return fields
 }

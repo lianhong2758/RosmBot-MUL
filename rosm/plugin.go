@@ -38,12 +38,13 @@ type Plugin struct {
 }
 
 type PluginNode struct {
-	storage      pluginStorage
-	meta         Plugin
-	matchers     []*Matcher
-	registry     *Registry
-	start, close func() error
-	bypass       bool
+	storage        pluginStorage
+	configSnapshot []byte
+	meta           Plugin
+	matchers       []*Matcher
+	registry       *Registry
+	start, close   func() error
+	bypass         bool
 }
 
 func (p *PluginNode) Name() string        { return p.meta.Name }

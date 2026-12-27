@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	log "github.com/sirupsen/logrus"
 	_ "modernc.org/sqlite"
 )
 
@@ -157,10 +158,13 @@ func (ctx *Ctx) SetPluginEnabled(name string, enabled bool) error {
 	room := p.dbKey(ctx.RoomKey())
 	p.storage.writeMu.Lock()
 	defer p.storage.writeMu.Unlock()
-	_, err := p.storage.shared.ExecContext(ctx.Context(), `INSERT INTO plugin_switch(plugin,room_key,enabled) VALUES(?,?,?)
- ON CONFLICT(plugin,room_key) DO UPDATE SET enabled=excluded.enabled`, name, encodeKey(room), enabled)
+	res, err := p.storage.shared.ExecContext(ctx.Context(), `INSERT INTO plugin_switch(plugin,room_key,enabled) VALUES(?,?,?)
+ ON CONFLICT(plugin,room_key) DO UPDATE SET enabled=excluded.enabled WHERE enabled<>excluded.enabled`, name, encodeKey(room), enabled)
 	if err == nil {
 		p.storage.switches.Store(room, enabled)
+		if n, _ := res.RowsAffected(); n > 0 {
+			log.Infof("[数据库] 插件=%q 表=plugin_switch 房间=%s enabled=%t", name, encodeKey(room), enabled)
+		}
 	}
 	return err
 }

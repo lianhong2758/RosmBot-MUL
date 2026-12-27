@@ -1,6 +1,7 @@
 package rosm
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
@@ -20,6 +21,8 @@ func (ctx *Ctx) logReceived() {
 	}
 }
 
+var sensitiveCommand = regexp.MustCompile(`(?i)设置\s*(?:openai\s*)?(?:api\s*key|token|密码|密钥)`)
+
 func logBody(msg message.Message) string {
 	if !config.LogMessageContent {
 		return "[正文已隐藏]"
@@ -31,7 +34,11 @@ func logBody(msg message.Message) string {
 	if limit <= 0 {
 		limit = 200
 	}
-	return msg.LogString(limit)
+	body := msg.LogString(limit)
+	if sensitiveCommand.MatchString(body) {
+		return "[敏感指令已隐藏]"
+	}
+	return body
 }
 
 func (ctx *Ctx) logPeer(incoming bool) string {
