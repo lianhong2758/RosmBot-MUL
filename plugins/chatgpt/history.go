@@ -77,6 +77,9 @@ func size(h []msg) int {
 	n := 0
 	for _, m := range h {
 		n += len(m.Content) + 32
+		for _, p := range m.Attachments {
+			n += len(p.ImageURL) + len(p.FileURL) + 48
+		}
 	}
 	return n
 }
@@ -116,9 +119,7 @@ func chat(c *rosm.Ctx, q string) (string, *tokenUsage) {
 	if strings.HasPrefix(strings.ToLower(strings.Join(strings.Fields(q), "")), "设置openaiapikey") {
 		return "密钥设置请使用独立命令，不要加 //", nil
 	}
-	if q == "" {
-		return "请在 // 后输入内容", nil
-	}
+
 	if result, ok := control(c, q); ok {
 		return result, nil
 	}
@@ -133,6 +134,16 @@ func chat(c *rosm.Ctx, q string) (string, *tokenUsage) {
 		s.approved = false
 		s.history = nil
 		return "已新建对话", nil
+	}
+	input, err := collectInput(c.WithContext(ctx), q)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || ctx.Err() != nil {
+			return "", nil
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return "等待上传超时，请重新发送指令", nil
+		}
+		return err.Error(), nil
 	}
 	conf, prompt, err := snapshot(c)
 	if err != nil {
@@ -154,7 +165,7 @@ func chat(c *rosm.Ctx, q string) (string, *tokenUsage) {
 	var usage tokenUsage
 	ctx = context.WithValue(ctx, usageKey{}, &usage)
 	previous := s.history
-	answer, err := s.turn(ctx, conf, prefix, q, master)
+	answer, err := s.turn(ctx, conf, prefix, input, master)
 	if ctx.Err() != nil {
 		s.history = previous
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -169,8 +180,8 @@ func chat(c *rosm.Ctx, q string) (string, *tokenUsage) {
 	return answer, &usage
 }
 
-func (s *session) turn(ctx context.Context, c config, prefix []msg, q string, master bool) (string, error) {
-	available := c.ContextBytes - size(prefix) - len(q) - 64
+func (s *session) turn(ctx context.Context, c config, prefix []msg, q msg, master bool) (string, error) {
+	available := c.ContextBytes - size(prefix) - size([]msg{q}) - 32
 	if available < 0 {
 		return "", errContextOverflow
 	}
@@ -186,7 +197,7 @@ func (s *session) turn(ctx context.Context, c config, prefix []msg, q string, ma
 	if err != nil {
 		return "", err
 	}
-	s.history = append(h, text("user", q), text("assistant", reply))
+	s.history = append(h, q, text("assistant", reply))
 	if size(s.history) > c.ContextBytes {
 		s.history = compress(ctx, c, s.history, c.ContextBytes/2)
 	}

@@ -75,10 +75,16 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 	// 附件也属于正文，避免将纯图片消息识别成单独唤醒。
 	for _, a := range attachments {
 		kind := "file"
-		if strings.HasPrefix(a.ContentType, "image/") {
+		if strings.HasPrefix(strings.ToLower(a.ContentType), "image/") {
 			kind = "image"
 		}
-		e.Message = append(e.Message, message.MessageSegment{Type: kind, Data: message.H{"url": a.URL, "file": a.URL}})
+		address := strings.TrimSpace(a.URL)
+		if strings.HasPrefix(address, "//") {
+			address = "https:" + address
+		} else if address != "" && !strings.Contains(address, ":") {
+			address = "https://" + address
+		}
+		e.Message = append(e.Message, message.MessageSegment{Type: kind, Data: message.H{"url": address, "file": address}})
 	}
 	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
 	return rosm.NewCtx(c, e)

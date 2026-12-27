@@ -72,10 +72,10 @@ func TestResponsesTools(t *testing.T) {
 	c.Apikey = "test"
 	var u tokenUsage
 	ctx := context.WithValue(t.Context(), usageKey{}, &u)
-	if got, err := run(ctx, c, nil, "master", true); err != nil || got != "ok" || u != (tokenUsage{Input: 30, Output: 6}) {
+	if got, err := run(ctx, c, nil, text("user", "master"), true); err != nil || got != "ok" || u != (tokenUsage{Input: 30, Output: 6}) {
 		t.Fatal(got, err, u)
 	}
-	if _, err := run(t.Context(), c, nil, "ordinary", false); err != nil {
+	if _, err := run(t.Context(), c, nil, text("user", "ordinary"), false); err != nil {
 		t.Fatal(err)
 	}
 }

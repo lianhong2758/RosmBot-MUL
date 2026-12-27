@@ -64,6 +64,7 @@ type MessageContent struct {
 
 // File 文件
 type File struct {
+	URL   string `json:"url"`
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Size  int64  `json:"size"`

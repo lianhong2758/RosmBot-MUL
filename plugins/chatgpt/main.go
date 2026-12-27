@@ -265,15 +265,21 @@ func init() {
 	})
 	en.OnRex(`^//([\s\S]*)$`).
 		Usage("//<内容>").Description("连续对话").
+		Usage("//图片 [问题]", "//文件 [问题]").Description("等待本人上传附件").
 		Usage("//reset").Description("重置个人对话").
 		Usage("//stop").Description("停止当前对话及工具").
 		UsageFor(rosm.Master, "//确认 <验证码>", "//拒绝 <验证码>").
 		Handle(func(c *rosm.Ctx) {
-			reply, usage := chat(c, strings.TrimSpace(c.Arg(1)))
+			q := question(c)
+			reply, usage := chat(c, q)
 			if reply == "" {
 				return
 			}
 
+			if q == "reset" {
+				c.Send(message.Text(reply))
+				return
+			}
 			// 统计只用于绘图，文本回退保留原始回答。
 			md := reply
 			if usage != nil {

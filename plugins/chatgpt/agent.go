@@ -16,9 +16,17 @@ import (
 
 var toolkit *tools.Registry
 
+type inputPart struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	ImageURL string `json:"image_url,omitempty"`
+	FileURL  string `json:"file_url,omitempty"`
+}
+
 type msg struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Attachments []inputPart `json:"-"`
+	Role        string      `json:"role"`
+	Content     string      `json:"content"`
 }
 
 type responseItem struct {
@@ -145,12 +153,23 @@ func complete(ctx context.Context, c config, input []any, tools bool) (responseT
 	turn.Content = strings.Join(parts, "\n")
 	return turn, nil
 }
-func run(ctx context.Context, c config, history []msg, q string, master bool) (string, error) {
+func (m msg) input() any {
+	if len(m.Attachments) == 0 {
+		return m
+	}
+	parts := make([]inputPart, 0, len(m.Attachments)+1)
+	if m.Content != "" {
+		parts = append(parts, inputPart{Type: "input_text", Text: m.Content})
+	}
+	return map[string]any{"role": m.Role, "content": append(parts, m.Attachments...)}
+}
+
+func run(ctx context.Context, c config, history []msg, q msg, master bool) (string, error) {
 	messages := make([]any, 0, len(history)+1)
 	for _, m := range history {
-		messages = append(messages, m)
+		messages = append(messages, m.input())
 	}
-	messages = append(messages, text("user", q))
+	messages = append(messages, q.input())
 	budget := 16
 	for i := 0; i < 9; i++ {
 		enabled := master && i < 8 && budget > 0
