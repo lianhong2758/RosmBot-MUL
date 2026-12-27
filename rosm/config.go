@@ -118,7 +118,7 @@ var config = &RosmConfig{
 	LogMessageContent: true,
 	LogMaxLength:      200,
 	ApiTimeout:        30,
-	BotName:           []string{"雪儿", "梦雪"},
+	BotName:           []string{"雪儿"},
 	CmdStar:           []string{"/", ""},
 }
 
