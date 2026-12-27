@@ -2,6 +2,7 @@ package time
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"strings"
 	"sync"
@@ -22,23 +23,9 @@ var (
 	entryIDMap = map[string]cron.EntryID{}
 )
 
-/*
-快捷学习
-* * * * *
-- - - - -
-| | | | |
-| | | | ----- 星期 - 0-6(0表示星期天)
-| | | ------- 月 - 1-12
-| | --------- 日 - 1-31
-| ----------- 小时 - 0-23
-------------- 分钟 - 0-59
-*/
-// *: 匹配该字段所有值，如 0 * 1 1 *, 第三个字段为 * 表示（1 月 1 日）每小时。
-// /: 表示范围增量，如 */12 * * * *  表示每 12 秒执行一次
-// ,: 用来分隔同一组中的项目，如 * * 5,10,15 3,4 * * 表示每个三月或四月的 5， 10， 15 号（3.05， 3.10， 3.15， 4.05， 4.10，4.15）
-// -: 表示范围，如 */5 * 10-12 * *  表示每天十点到十二点每五秒执行一次
-// ?: 同 *
-// 表示每隔多长时间时，你还可以使用预定义的 @every <duration> 如每隔十分钟就可以表示为 @every 10m
+//go:embed usage.md
+var cronUsage string
+
 func init() {
 	cfg := struct{ AskTimeoutSeconds int }{60}
 	en := rosm.Register(rosm.Plugin{
@@ -48,7 +35,7 @@ func init() {
 		DataFolder:  "time",
 		SettingsDB:  "tasks.db",
 	})
-	en.OnRex(`^/记录在(.*)的指令$`).Require(rosm.Master).NoAt().Usage("/记录在<cron 表达式>的指令").Handle(func(ctx *rosm.Ctx) {
+	en.OnRex(`^/记录在(.*)的指令$`).Require(rosm.Master).NoAt().Usage("/记录在<cron 表达式>的指令").Description(strings.TrimSpace(cronUsage)).Handle(func(ctx *rosm.Ctx) {
 		reply, err := ctx.Ask("发送想要记录的指令:", time.Duration(cfg.AskTimeoutSeconds)*time.Second)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
@@ -83,7 +70,7 @@ func init() {
 		registerJob(m.Key, id)
 		ctx.Send(message.Text("记录指令成功!"))
 	})
-	en.OnCommand("删除指令").Require(rosm.Master).Usage("<指令>").Handle(func(ctx *rosm.Ctx) {
+	en.OnCommand("删除指令").Require(rosm.Master).Usage("<指令>").Description("在原会话中填写原指令，保留空格和 @ 对象。例如 `删除指令 巡查`。").Handle(func(ctx *rosm.Ctx) {
 		order := strings.TrimLeftFunc(ctx.Text[len(ctx.Keyword):], unicode.IsSpace)
 		if order == "" {
 			ctx.Send(message.Text("用法：删除指令 <指令>"))
