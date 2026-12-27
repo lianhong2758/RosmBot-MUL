@@ -38,6 +38,7 @@ type Plugin struct {
 }
 
 type PluginNode struct {
+	storage      pluginStorage
 	meta         Plugin
 	matchers     []*Matcher
 	registry     *Registry

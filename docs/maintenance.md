@@ -38,7 +38,7 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 | `config/local.json` | `address` 只允许回环 IP。端口占用时修改端口并重启 |
 | `config/qq.json` | 配置 AppId、AppSecret、订阅位和主人 ID。缺少凭证时入口会提前返回 |
 | `config/ob11.json` | 仅在启用 OB11 后加载。检查连接方向、地址和 Token |
-| `data/regulate/settings.db` | 共享插件开关和房间数据，按插件名建表。 |
+| `data/regulate/settings.db` | 默认共享库。`plugin_switch` 存开关，`plugin_data` 存业务数据，两表均按插件名隔离。 |
 | `data/time/tasks.db` | 定时任务及命令数据。维护房间键时保留既有 80 字节键的读取能力 |
 | `data/chatgpt/` | `config.json` 保存默认模型、密钥和工具配置，`preset/` 保存预设正文，`chatgpt.db` 保存房间开关、预设选择、模型和思考等级。详见 [ChatGPT 配置](../plugins/chatgpt/README.md)。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
 
@@ -65,6 +65,34 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 - `p.LoadConfig()` 把文件字段合并到当前配置。解析失败时保留原值。`p.SaveConfig()` 先写临时文件，再替换配置。两者都返回错误，并发读写时由插件持锁。
 - `data/echo/config.json` 管理 `Font` 和 `Width`，默认宽度为 850。`data/time/config.json` 的 `AskTimeoutSeconds` 默认 60 秒。`data/图片/config.json` 统一配置 `Referer` 和 `Sources`，别名共用同一来源。修改后重启生效。
 - AI 正文含 Markdown 格式或超过 200 个 Unicode 码点时，`ctx.SendMarkdownImage` 调用 `echo.draw.mdnf`，返回 PNG 字节。消息绘制禁用嵌入图片加载，绘制或发送失败则回退到文本。token 统计不参与阈值判断。
+
+### 插件数据库
+
+注册后可保存 `db := en.DB()`，在 `OnStart` 或消息处理器中读写。设置 `SettingsDB` 的插件使用独立文件。值按 JSON 存储，支持结构体、切片、map 和基本类型。
+
+```go
+db := en.DB()
+room := db.Room(ctx)
+model := rosm.GetOr(room, "model", "default")
+if err := room.Set("model", model); err != nil {
+    return err
+}
+coins, err := db.User(ctx).Incr("coins", 1)
+```
+
+| 入口 | 作用域 |
+| --- | --- |
+| `db` | 当前插件全局，所有平台和账号共享 |
+| `db.Room(ctx)` | 当前群或频道，私聊按用户区分 |
+| `db.User(ctx)` | 同一平台的用户，跨房间 |
+| `db.Session(ctx)` | 当前房间的当前用户 |
+
+`config/rosm.json` 中 `DBSeparateByBot` 默认为 `false`，同平台机器人共享相同身份键的数据。设为 `true` 后，三个作用域和插件开关按机器人账号隔离。切换后重启生效，独立和共享模式使用不同键，不自动合并。该选项不改变消息等待、对话内存或权限。旧版按插件名建的表不再读取。
+
+- `rosm.Get[T](db, key)` 和 `db.Get(key, &v)` 在缺失时返回 `sql.ErrNoRows`。`db.Load(key, &v)` 在缺失时保留默认值。`rosm.GetOr` 在任意读取错误时返回默认值。`db.Delete(key)` 仅删除当前作用域的业务值。
+- `rosm.Update(room, "settings", func(r *Settings) { r.Model = model })` 原子读改写，缺失时从零值开始。`rosm.UpdateE` 的回调可返回错误取消修改。
+- 多键操作用 `db.Transaction(func(tx rosm.Store) error { ... })`。回调内只使用 `tx` 和 `tx.Room(ctx)` 等派生句柄操作同一个库，避免单连接等待自身。回调返回错误或发生 panic 时回滚。
+- `ctx.SetPluginEnabled(name, enabled)` 修改当前房间的插件开关。引擎启动时载入开关，写入成功后更新内存缓存。直接改库需重启才能刷新缓存。
 
 ### 匹配与帮助
 

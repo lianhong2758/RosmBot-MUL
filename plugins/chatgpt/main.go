@@ -2,7 +2,6 @@ package chatgpt
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,35 +41,19 @@ type room struct {
 type preset struct{ ID, Content string }
 type catalog map[string]preset
 
-func read(key string, v any) error {
-	data, err := rosm.PluginDB.FindString(plugin, key)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal([]byte(data), v)
-}
-func save(key string, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	return rosm.PluginDB.InsertString(plugin, key, string(b))
-}
-func roomKey(c *rosm.Ctx) string {
-	b, _ := json.Marshal(c.RoomKey())
-	return "room:" + string(b)
-}
-func snapshot(c *rosm.Ctx) (config, string, error) {
+func currentConfig() config {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
+	return cfg
+}
+
+func snapshot(c *rosm.Ctx) (config, string, error) {
+	out := currentConfig()
 	var r room
-	if err := read(roomKey(c), &r); err != nil {
-		return cfg, "", err
+	if err := db.Room(c).Load("settings", &r); err != nil {
+		return out, "", err
 	}
-	out := cfg
+
 	if r.Model != "" {
 		out.Mode = r.Model
 	}
@@ -82,7 +65,7 @@ func snapshot(c *rosm.Ctx) (config, string, error) {
 	}
 	var presets catalog
 	if r.Preset != "" {
-		if err := read("presets", &presets); err != nil {
+		if err := db.Load("presets", &presets); err != nil {
 			return out, "", err
 		}
 		if p, ok := presets[r.Preset]; ok && p.ID == r.ID {
@@ -117,9 +100,7 @@ func effort(s string) string {
 }
 func manage(c *rosm.Ctx, cmd, args string) string {
 	if cmd == "获取模型列表" {
-		settingsMu.Lock()
-		conf := cfg
-		settingsMu.Unlock()
+		conf := currentConfig()
 		ctx, cancel := context.WithTimeout(c.Context(), 30*time.Second)
 		defer cancel()
 		var res struct{ Data []struct{ ID string } }
@@ -137,47 +118,41 @@ func manage(c *rosm.Ctx, cmd, args string) string {
 		}
 		slices.Sort(ids)
 		ids = slices.Compact(ids)
-		if save("models", ids) != nil {
+		if db.Set("models", ids) != nil {
 			return "保存模型列表失败"
 		}
 		return fmt.Sprintf("已更新 %d 个模型，发送「查看模型列表」查看", len(ids))
 	}
-	settingsMu.Lock()
-	defer settingsMu.Unlock()
-	key := roomKey(c)
-	var r room
-	presets := catalog{}
-	if read(key, &r) != nil || read("presets", &presets) != nil {
-		return "读取设置失败"
-	}
+	roomDB := db.Room(c)
 	name, rest := split(args)
 	const failed = "保存设置失败"
 	switch cmd {
 	case "查看模型列表":
+		var r room
 		var ids []string
-		if read("models", &ids) != nil {
+		if roomDB.Load("settings", &r) != nil || db.Load("models", &ids) != nil {
 			return "读取模型列表失败"
 		}
 		if len(ids) == 0 {
 			ids = []string{"请先发送「获取模型列表」"}
 		}
+		conf := currentConfig()
 		if r.Model == "" {
-			r.Model = cfg.Mode
+			r.Model = conf.Mode
 		}
 		if r.Effort == "" {
-			r.Effort = cfg.DefaultEffort
+			r.Effort = conf.DefaultEffort
 		}
 		return "本房间：" + r.Model + " (" + r.Effort + ")\n" + strings.Join(ids, "\n")
 	case "设置模型":
 		level := effort(rest)
 		if rest == "" {
-			level = cfg.DefaultEffort
+			level = currentConfig().DefaultEffort
 		}
 		if name == "" || level == "" {
 			return "用法：设置模型 <模型名> [n/min/l/m/h/xh]"
 		}
-		r.Model, r.Effort = name, level
-		if save(key, r) != nil {
+		if rosm.Update(roomDB, "settings", func(r *room) { r.Model, r.Effort = name, level }) != nil {
 			return failed
 		}
 		return "本房间模型已设置为 " + name + " (" + level + ")"
@@ -185,34 +160,67 @@ func manage(c *rosm.Ctx, cmd, args string) string {
 		if name == "" || name == "列表" {
 			return "用法：添加预设 <名称> [预设内容]"
 		}
-		p := presets[name]
-		if p.ID == "" {
-			p.ID = uuid.NewString()
-		}
-		p.Content = rest
-		presets[name] = p
-		if save("presets", presets) != nil {
+		if err := rosm.Update(db, "presets", func(all *catalog) {
+			if *all == nil {
+				*all = catalog{}
+			}
+			p := (*all)[name]
+			if p.ID == "" {
+				p.ID = uuid.NewString()
+			}
+			p.Content = rest
+			(*all)[name] = p
+		}); err != nil {
 			return failed
 		}
 		return "已保存预设 " + name
 	case "删除预设":
-		if _, ok := presets[args]; !ok {
-			return "请指定已有的预设名称"
+		missing := errors.New("请指定已有的预设名称")
+		err := rosm.UpdateE(db, "presets", func(all *catalog) error {
+			if _, ok := (*all)[args]; !ok {
+				return missing
+			}
+			delete(*all, args)
+			return nil
+		})
+		if errors.Is(err, missing) {
+			return missing.Error()
 		}
-		delete(presets, args)
-		if save("presets", presets) != nil {
+		if err != nil {
 			return failed
 		}
 		return "已删除预设 " + args
 	case "设置预设":
-		p, ok := presets[args]
-		if !ok {
-			return "预设不存在"
+		missing := errors.New("预设不存在")
+		err := db.WithContext(c.Context()).Transaction(func(tx rosm.Store) error {
+			var presets catalog
+			if err := tx.Load("presets", &presets); err != nil {
+				return err
+			}
+			p, ok := presets[args]
+			if !ok {
+				return missing
+			}
+			return rosm.Update(tx.Room(c), "settings", func(r *room) { r.Preset, r.ID = args, p.ID })
+		})
+		if errors.Is(err, missing) {
+			return missing.Error()
 		}
-		r.Preset, r.ID = args, p.ID
+		if err != nil {
+			return failed
+		}
+		return "本房间预设已设置为 " + args
 	case "删除本群预设":
-		r.Preset, r.ID = "", ""
+		if err := rosm.Update(roomDB, "settings", func(r *room) { r.Preset, r.ID = "", "" }); err != nil {
+			return failed
+		}
+		return "已解除本房间预设"
 	case "查看预设":
+		var r room
+		var presets catalog
+		if roomDB.Load("settings", &r) != nil || db.Load("presets", &presets) != nil {
+			return "读取设置失败"
+		}
 		if args != "" && args != "列表" {
 			p, ok := presets[args]
 			if !ok {
@@ -233,17 +241,12 @@ func manage(c *rosm.Ctx, cmd, args string) string {
 	default:
 		return "未知命令"
 	}
-	if save(key, r) != nil {
-		return failed
-	}
-	if r.Preset == "" {
-		return "已解除本房间预设"
-	}
-	return "本房间预设已设置为 " + r.Preset
 }
 
+var en = rosm.Register(rosm.Plugin{Name: plugin, Description: "ChatGPT 连续对话与主人工具", DataFolder: plugin, SettingsDB: "chatgpt.db", Config: &cfg})
+var db = en.DB()
+
 func init() {
-	en := rosm.Register(rosm.Plugin{Name: plugin, Description: "ChatGPT 连续对话与主人工具", DataFolder: plugin, SettingsDB: "chatgpt.db", Config: &cfg})
 	var stop func()
 	en.OnStart(func() error {
 		var err error

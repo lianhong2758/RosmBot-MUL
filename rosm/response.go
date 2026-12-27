@@ -1,8 +1,6 @@
 package rosm
 
-import "github.com/lianhong2758/RosmBot-MUL/tool"
-
-// 响应管理按会话保存开关。保留原目录和插件名，沿用已有设置。
+// 响应管理使用与插件开关相同的房间作用域。
 func registerResponse(r *Registry) *PluginNode {
 	p := r.Register(Plugin{
 		Name:        "响应管理",
@@ -22,7 +20,5 @@ func (ctx *Ctx) ResponseEnabled() bool { return ctx.on }
 
 // SetResponseEnabled 保存当前会话的开关，从下一条消息开始生效。
 func (ctx *Ctx) SetResponseEnabled(enabled bool) error {
-	e := ctx.engineOf()
-	room := tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID)
-	return e.db.InsertOff(e.ResponsePlugin().Name(), room, !enabled)
+	return ctx.SetPluginEnabled(ctx.engineOf().ResponsePlugin().Name(), enabled)
 }

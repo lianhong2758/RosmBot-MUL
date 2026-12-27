@@ -2,6 +2,7 @@ package rosm
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -17,7 +18,7 @@ type Engine struct {
 	Registry                     *Registry
 	dispatcher                   Dispatcher
 	adapters                     AdapterManager
-	db                           *model
+	databases                    map[string]*sql.DB
 	next                         *waiters
 	ctx                          context.Context
 	cancel                       context.CancelFunc
@@ -35,7 +36,7 @@ func NewEngine() *Engine {
 	r := NewRegistry()
 	r.response = registerResponse(r)
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Engine{Registry: r, dispatcher: Dispatcher{r}, db: newModel(), ctx: ctx, cancel: cancel, next: &waiters{byType: make(map[EventType][]*nextWaiter)}}
+	return &Engine{Registry: r, dispatcher: Dispatcher{r}, ctx: ctx, cancel: cancel, next: &waiters{byType: make(map[EventType][]*nextWaiter)}}
 }
 
 func (e *Engine) Use(a Adapter) error {
@@ -86,7 +87,7 @@ func (e *Engine) init() error {
 	if err := e.Registry.build(config.CmdStar); err != nil {
 		return err
 	}
-	if err := e.db.open(e.ResponsePlugin().Folder()+"settings.db", e.Registry); err != nil {
+	if err := e.openDatabases(); err != nil {
 		return err
 	}
 	e.initialized = true
@@ -151,7 +152,7 @@ func (e *Engine) close() error {
 		}
 	}
 	if e.initialized {
-		err = errors.Join(err, e.db.close())
+		err = errors.Join(err, e.closeDatabases())
 	}
 	return err
 }

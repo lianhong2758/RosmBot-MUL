@@ -2,140 +2,137 @@ package rosm
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
+	"sync"
 
-	"github.com/lianhong2758/RosmBot-MUL/tool"
-	log "github.com/sirupsen/logrus"
 	_ "modernc.org/sqlite"
 )
 
-var PluginDB = Default.db
+const schema = `
+CREATE TABLE IF NOT EXISTS plugin_switch (
+ plugin TEXT NOT NULL, room_key TEXT NOT NULL, enabled INTEGER NOT NULL,
+ PRIMARY KEY(plugin,room_key)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS plugin_data (
+ plugin TEXT NOT NULL, scope TEXT NOT NULL, scope_key TEXT NOT NULL,
+ key TEXT NOT NULL, value TEXT NOT NULL,
+ PRIMARY KEY(plugin,scope,scope_key,key)
+) WITHOUT ROWID;
+`
 
-func (db *model) open(path string, r *Registry) error {
-	conn, err := sql.Open("sqlite", path)
-	if err != nil {
-		return err
-	}
-	conn.SetMaxOpenConns(1)
-	db.sql = conn
-	db.private = make(map[string]*sql.DB)
-	for _, p := range r.ordered {
-		if err := db.createTable(p); err != nil {
-			db.close()
-			return fmt.Errorf("rosm: create %s: %w", p.meta.Name, err)
+// 插件共享连接时仍有独立的开关和业务键空间。
+type pluginStorage struct {
+	conn          *sql.DB
+	separateByBot bool
+	switches      sync.Map // SessionKey -> bool，只缓存显式设置
+	writeMu       sync.Mutex
+}
+
+func (e *Engine) openDatabases() (err error) {
+	e.databases = make(map[string]*sql.DB)
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, e.closeDatabases())
+		}
+	}()
+	for _, p := range e.Registry.ordered {
+		file := filepath.Join(e.ResponsePlugin().Folder(), "settings.db")
+		if name := p.meta.SettingsDB; name != "" {
+			if !filepath.IsLocal(name) {
+				return fmt.Errorf("invalid settings path %q", name)
+			}
+			file = filepath.Join(p.Folder(), name)
+		}
+		conn := e.databases[file]
+		if conn == nil {
+			// 在读改写事务开始时取得写锁。
+			conn, err = sql.Open("sqlite", file+"?_txlock=immediate&_pragma=busy_timeout(5000)")
+			if err != nil {
+				return err
+			}
+			conn.SetMaxOpenConns(1)
+			e.databases[file] = conn
+			if _, err = conn.Exec(schema); err != nil {
+				return fmt.Errorf("rosm: schema %s: %w", file, err)
+			}
+		}
+		p.storage.conn = conn
+		p.storage.separateByBot = config.DBSeparateByBot
+		if err = p.loadSwitches(); err != nil {
+			return fmt.Errorf("rosm: load switches %s: %w", p.Name(), err)
 		}
 	}
 	return nil
 }
 
-func (db *model) createTable(p *PluginNode) error {
-	conn := db.sql
-	if p.meta.SettingsDB != "" {
-		if !filepath.IsLocal(p.meta.SettingsDB) {
-			return fmt.Errorf("invalid settings path %q", p.meta.SettingsDB)
-		}
-		var err error
-		conn, err = sql.Open("sqlite", filepath.Join(p.meta.DataFolder, p.meta.SettingsDB))
-		if err != nil {
-			return err
-		}
-		conn.SetMaxOpenConns(1)
-		db.private[p.meta.Name] = conn
-	}
-	_, err := conn.Exec("CREATE TABLE IF NOT EXISTS " + pluginTable(p.meta.Name) + " (RoomKey TEXT PRIMARY KEY, Disabled BOOLEAN NOT NULL DEFAULT 0, TextValue TEXT NOT NULL DEFAULT '', IntValue INTEGER NOT NULL DEFAULT 0)")
-	return err
-}
-
-func (db *model) close() error {
-	err := db.sql.Close()
-	for _, conn := range db.private {
+func (e *Engine) closeDatabases() error {
+	var err error
+	for _, conn := range e.databases {
 		err = errors.Join(err, conn.Close())
 	}
 	return err
 }
 
-func (db *model) connection(plugin string) *sql.DB {
-	if conn := db.private[plugin]; conn != nil {
-		return conn
+func (p *PluginNode) dbKey(k SessionKey) SessionKey {
+	if !p.storage.separateByBot {
+		k.BotID = ""
 	}
-	return db.sql
+	return k
 }
 
-func pluginTable(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
-func newModel() *model               { return &model{} }
-
-type model struct {
-	sql     *sql.DB
-	private map[string]*sql.DB
+func encodeKey(k SessionKey) string {
+	b, _ := json.Marshal(k)
+	return string(b)
 }
 
-// 每个房间的插件开关和可选文本、整数配置。
-type mode struct {
-	RoomKey   string
-	Disabled  bool // true 表示禁用插件
-	TextValue string
-	IntValue  int
+func (p *PluginNode) loadSwitches() error {
+	rows, err := p.storage.conn.Query("SELECT room_key,enabled FROM plugin_switch WHERE plugin=?", p.Name())
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key []byte
+		var room SessionKey
+		var enabled bool
+		if err := rows.Scan(&key, &enabled); err != nil {
+			return err
+		}
+		if err := json.Unmarshal(key, &room); err != nil {
+			return err
+		}
+		p.storage.switches.Store(room, enabled)
+	}
+	return rows.Err()
 }
 
-func (db *model) upsert(plugin, room, column string, value any) error {
-	_, err := db.connection(plugin).Exec("INSERT INTO "+pluginTable(plugin)+" (RoomKey, "+column+") VALUES (?, ?) ON CONFLICT(RoomKey) DO UPDATE SET "+column+" = excluded."+column, room, value)
+// SetPluginEnabled 写入成功后立即更新当前房间的缓存。
+func (ctx *Ctx) SetPluginEnabled(name string, enabled bool) error {
+	p := ctx.engineOf().Registry.plugins[name]
+	if p == nil || p.storage.conn == nil {
+		return fmt.Errorf("rosm: plugin %q not initialized", name)
+	}
+	room := p.dbKey(ctx.RoomKey())
+	p.storage.writeMu.Lock()
+	defer p.storage.writeMu.Unlock()
+	_, err := p.storage.conn.ExecContext(ctx.Context(), `INSERT INTO plugin_switch(plugin,room_key,enabled) VALUES(?,?,?)
+ ON CONFLICT(plugin,room_key) DO UPDATE SET enabled=excluded.enabled`, name, encodeKey(room), enabled)
+	if err == nil {
+		p.storage.switches.Store(room, enabled)
+	}
 	return err
 }
 
-func (db *model) Delete(plugin, room string) error {
-	_, err := db.connection(plugin).Exec("DELETE FROM "+pluginTable(plugin)+" WHERE RoomKey = ?", room)
-	return err
-}
+func MatcherIsOn(m *Matcher) Rule { return PluginIsOn(m.PluginNode) }
 
-func (db *model) Find(plugin, room string) (m mode, err error) {
-	err = db.connection(plugin).QueryRow("SELECT RoomKey, Disabled, TextValue, IntValue FROM "+pluginTable(plugin)+" WHERE RoomKey = ?", room).Scan(&m.RoomKey, &m.Disabled, &m.TextValue, &m.IntValue)
-	return
-}
-
-func (db *model) InsertOff(plugin, room string, v bool) error {
-	return db.upsert(plugin, room, "Disabled", v)
-}
-
-func (db *model) FindOff(plugin, room string) (bool, error) {
-	m, err := db.Find(plugin, room)
-	return m.Disabled, err
-}
-
-func (db *model) InsertString(plugin, room string, v string) error {
-	return db.upsert(plugin, room, "TextValue", v)
-}
-
-func (db *model) FindString(plugin, room string) (string, error) {
-	m, err := db.Find(plugin, room)
-	return m.TextValue, err
-}
-
-func (db *model) InsertInt(plugin, room string, v int) error {
-	return db.upsert(plugin, room, "IntValue", v)
-}
-
-func (db *model) FindInt(plugin, room string) (int, error) {
-	m, err := db.Find(plugin, room)
-	return m.IntValue, err
-}
-
-// 查询是否开启插件
-func MatcherIsOn(m *Matcher) func(ctx *Ctx) bool {
+func PluginIsOn(p *PluginNode) Rule {
 	return func(ctx *Ctx) bool {
-		off, err := ctx.engineOf().db.FindOff(m.PluginNode.meta.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
-		log.Debugln("[db]PluginIsOn 插件:", m.PluginNode.meta.Name, "Disabled: ", off, "err: ", err)
-		return (!off && err == nil) || (!m.PluginNode.meta.DefaultOff && err == sql.ErrNoRows)
-	}
-}
-
-// 查询是否开启插件,传入Plugin
-func PluginIsOn(PluginNode *PluginNode) func(ctx *Ctx) bool {
-	return func(ctx *Ctx) bool {
-		off, err := ctx.engineOf().db.FindOff(PluginNode.meta.Name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID))
-		log.Debugln("[db]PluginIsOn 插件:", PluginNode.meta.Name, "Disabled: ", off, "err: ", err)
-		return (!off && err == nil) || (!PluginNode.meta.DefaultOff && err == sql.ErrNoRows)
+		if v, ok := p.storage.switches.Load(p.dbKey(ctx.RoomKey())); ok {
+			return v.(bool)
+		}
+		return !p.meta.DefaultOff
 	}
 }

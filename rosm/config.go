@@ -111,6 +111,7 @@ func GetRosmConfig() *RosmConfig {
 }
 
 var config = &RosmConfig{
+	DBSeparateByBot:   false,
 	LogLevel:          logrus.InfoLevel,
 	LogReceive:        true,
 	LogSend:           true,
@@ -137,6 +138,7 @@ func loadFrameworkConfig(path string) error {
 }
 
 type RosmConfig struct {
+	DBSeparateByBot   bool // 同一平台按机器人账号区分数据库作用域与开关
 	LogLevel          logrus.Level
 	LogReceive        bool
 	LogSend           bool
