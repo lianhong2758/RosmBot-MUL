@@ -66,6 +66,13 @@ function renderSegment(parent, segment) {
   if (segment.type === "text") { parent.append(element("span", "segment-text", data.text || "")); return; }
   if (segment.type === "at") { parent.append(element("span", "segment-at", "@" + (data.uid || data.qq))); return; }
   if (segment.type === "reply") { parent.append(element("span", "segment-reply", "回复 " + (data.id || "").slice(0, 8))); return; }
+  if (segment.type === "file" && data.file?.startsWith("/media/")) {
+    const link = element("a", "", "下载 " + (data.name || "文件"));
+    link.href = data.file;
+    link.download = data.name || "file";
+    parent.append(link);
+    return;
+  }
   if (["image", "video"].includes(segment.type)) {
     const url = safeURL(data.file || data.url);
     if (!url) { parent.append(element("span", "", "[无法显示的媒体]")); return; }

@@ -1,6 +1,9 @@
 package ob11
 
 import (
+	"cmp"
+
+	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	"github.com/lianhong2758/RosmBot-MUL/tool"
 	"github.com/tidwall/gjson"
@@ -59,4 +62,47 @@ func GetFile(ctx *rosm.Ctx, fileID string) gjson.Result {
 	return CallAction(ctx, "get_file", Params{
 		"file_id": fileID,
 	}).Data
+}
+
+// ResolveAttachment 只在插件需要且消息没有直链时调用平台接口。
+func (b *Bot) ResolveAttachment(ctx *rosm.Ctx, seg message.MessageSegment) string {
+	d := seg.Data
+	if seg.Type == "image" {
+		if id := cmp.Or(d["file"], d["file_id"]); id != "" {
+			return GetImage(ctx, id).Get("url").String()
+		}
+		return ""
+	}
+	id := cmp.Or(d["file_id"], d["id"])
+	if id == "" {
+		return ""
+	}
+	params := Params{"file_id": id}
+	action := "get_private_file_url"
+	if !ctx.IsPrivate {
+		action = "get_group_file_url"
+		params["group_id"] = tool.Int64OrZero(ctx.GroupID)
+		params["busid"] = tool.Int64OrZero(cmp.Or(d["busid"], d["bus_id"]))
+	}
+	if rsp, err := Call(ctx, action, params); err == nil && rsp.Data.Get("url").String() != "" {
+		return rsp.Data.Get("url").String()
+	}
+	return GetFile(ctx, id).Get("url").String()
+}
+
+// 文件上传接口可能只返回成功状态，无 message_id。
+func uploadAttachment(ctx *rosm.Ctx, seg message.MessageSegment) rosm.H {
+	action, field, target := "upload_group_file", "group_id", ctx.GroupID
+	if ctx.IsPrivate {
+		action, field, target = "upload_private_file", "user_id", ctx.User.ID
+	}
+	id := tool.Int64OrZero(target)
+	if ctx.GuildID != "" || id <= 0 || seg.Data["name"] == "" {
+		return rosm.H{"code": "1", "state": "invalid file target or name"}
+	}
+	_, err := Call(ctx, action, Params{field: id, "file": seg.Data["file"], "name": seg.Data["name"]})
+	if err != nil {
+		return rosm.H{"code": "1", "state": err.Error()}
+	}
+	return rosm.H{"code": "0"}
 }

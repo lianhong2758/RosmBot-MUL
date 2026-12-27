@@ -5,7 +5,6 @@ import (
 
 	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
-	"github.com/lianhong2758/RosmBot-MUL/tool"
 )
 
 var en = rosm.Register(rosm.Plugin{
@@ -14,32 +13,20 @@ var en = rosm.Register(rosm.Plugin{
 })
 
 func init() {
-	en.OnRex(`^/启用\s*(.*)`).NoAt().Suggest("/启用").Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
-		name := strings.TrimSpace(ctx.Arg(1))
-		if _, ok := rosm.GetPlugins()[name]; !ok {
-			ctx.Send(message.Text("未找到插件: ", name))
-			return
-		}
-		err := rosm.PluginDB.InsertOff(name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), false)
-		if err != nil {
-			ctx.Send(message.Text(name, "启用失败,ERROR: ", err))
-			return
-		}
-		ctx.Send(message.Text(name, "已启用..."))
-	})
-	en.OnRex(`^/禁用\s*(.*)`).NoAt().Suggest("/禁用").Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
-		name := strings.TrimSpace(ctx.Arg(1))
-		if _, ok := rosm.GetPlugins()[name]; !ok {
-			ctx.Send(message.Text("未找到插件: ", name))
-			return
-		}
-		err := rosm.PluginDB.InsertOff(name, tool.EncodeRoomKey(ctx.GroupID, ctx.GuildID), true)
-		if err != nil {
-			ctx.Send(message.Text(name, "禁用失败,ERROR: ", err))
-			return
-		}
-		ctx.Send(message.Text(name, "已禁用..."))
-	})
+	for _, cmd := range []string{"启用", "禁用"} {
+		en.OnCommand(cmd).NoAt().Usage("<插件名>").Handle(func(ctx *rosm.Ctx) {
+			name := strings.TrimSpace(ctx.Text[len(ctx.Keyword):])
+			if _, ok := rosm.GetPlugins()[name]; !ok {
+				ctx.Send(message.Text("未找到插件: ", name))
+				return
+			}
+			if err := ctx.SetPluginEnabled(name, cmd == "启用"); err != nil {
+				ctx.Send(message.Text(name, cmd, "失败,ERROR: ", err))
+				return
+			}
+			ctx.Send(message.Text(name, "已", cmd, "..."))
+		})
+	}
 	response := rosm.Default.ResponsePlugin()
 	response.OnWord("早安").Require(rosm.Administrator).NoAt().Description("恢复当前会话的响应").Handle(func(ctx *rosm.Ctx) {
 		if ctx.ResponseEnabled() {

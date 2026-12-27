@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FloatTech/ttl"
+	"github.com/lianhong2758/RosmBot-MUL/tool/ttl"
 )
 
 var (
@@ -30,26 +30,26 @@ const (
 
 type Plugin struct {
 	Description string
-	SettingsDB  string // 插件数据目录下的独立设置库，留空使用共享库
+	SettingsDB  string // 额外 SQLite 文件，路径相对 DataFolder。留空时 Mydb() 返回 nil
 	DefaultOff  bool   //是否默认禁用
-	Help        string
 	Name        string
-	DataFolder  string //"data/xxx/"+
+	DataFolder  string // 相对 data 的目录名，留空时不创建插件目录
 	Config      any
 }
 
 type PluginNode struct {
-	meta         Plugin
-	matchers     []*Matcher
-	registry     *Registry
-	start, close func() error
-	bypass       bool
+	storage        pluginStorage
+	configSnapshot []byte
+	meta           Plugin
+	matchers       []*Matcher
+	registry       *Registry
+	start, close   func() error
+	bypass         bool
 }
 
 func (p *PluginNode) Name() string        { return p.meta.Name }
 func (p *PluginNode) Folder() string      { return p.meta.DataFolder }
 func (p *PluginNode) Description() string { return p.meta.Description }
-func (p *PluginNode) Help() string        { return p.meta.Help }
 
 // 元事件
 func (p *PluginNode) OnMetaEvent() *Matcher {

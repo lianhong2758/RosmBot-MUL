@@ -14,6 +14,9 @@ func (b *Bot) BotSend(ctx *rosm.Ctx, msg ...message.MessageSegment) rosm.H {
 	if len(msg) == 0 {
 		return rosm.H{"code": "1", "state": "empty message"}
 	}
+	if len(msg) == 1 && msg[0].Type == "file" && strings.HasPrefix(msg[0].Data["file"], "base64://") {
+		return uploadAttachment(ctx, msg[0])
+	}
 	return b.send(ctx, MakeMsgContent(ctx, msg...), msg[0].Type == "node")
 }
 

@@ -67,13 +67,13 @@ values, err := rosm.CallFunc("demo.echo", []string{"hello"})
 | --- | --- | --- |
 | `echo.font.get` | 字体名 | 字体路径 |
 | `echo.draw.md` | Markdown 正文，可依次追加字体路径、输出路径、宽度 | PNG 文件路径 |
-| `echo.draw.mdnf` | Markdown 正文 | 内存中的 PNG 字节（`[]byte`） |
+| `echo.draw.mdnf` | Markdown 正文、可选宽度（像素） | 内存中的 PNG 字节（`[]byte`） |
 
 这三个函数由 `plugins/echo/functions.go` 注册，当前均未向模型开放。AI 回复、帮助菜单和用法图片通过 `ctx.SendMarkdownImage` 调用 `echo.draw.mdnf` 生成。
 
 ## 5. ChatGPT 工具层
 
-[文件沙盒与工具权限](../plugins/chatgpt/README.md) 说明了各命令的访问范围。内置文件工具与扩展目录互斥。只有可信主人私聊发送 `//工具` 时才加载本地扩展和外部 MCP，`MasterOnly=false` 也无法解除这层限制。
+[文件沙盒与工具权限](../plugins/chatgpt/README.md) 说明了各命令的访问范围。内置文件工具与扩展目录互斥。QQ 和 OneBot 主人在私聊、群聊及频道的普通对话和 `//工具` 请求中可使用 MCP。本地扩展仅限主人私聊发送 `//工具`，`MasterOnly=false` 也无法解除这层限制。
 
 
 文件职责：

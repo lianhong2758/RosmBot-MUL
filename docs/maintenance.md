@@ -38,9 +38,9 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 | `config/local.json` | `address` 只允许回环 IP。端口占用时修改端口并重启 |
 | `config/qq.json` | 配置 AppId、AppSecret、订阅位和主人 ID。缺少凭证时入口会提前返回 |
 | `config/ob11.json` | 仅在启用 OB11 后加载。检查连接方向、地址和 Token |
-| `data/regulate/settings.db` | 共享插件开关和房间数据，按插件名建表。 |
+| `data/regulate/settings.db` | 默认共享库。`plugin_switch` 存开关，`plugin_data` 存业务数据，两表均按插件名隔离。 |
 | `data/time/tasks.db` | 定时任务及命令数据。维护房间键时保留既有 80 字节键的读取能力 |
-| `data/chatgpt/` | `config.json` 保存默认模型、密钥和工具配置，`preset/` 保存预设正文，`chatgpt.db` 保存房间开关、预设选择、模型和思考等级。详见 [ChatGPT 配置](../plugins/chatgpt/README.md)。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
+| `data/chatgpt/` | `config.json` 保存默认模型、密钥和工具配置，房间设置、预设与模型列表保存在共享库。详见 [ChatGPT 配置](../plugins/chatgpt/README.md)。工具接入见 [MCP 设计](../docs/mcp-architecture.md) |
 
 更新前先停止进程，备份当前二进制、`config/` 和 `data/`。同时备份自定义的框架配置文件。升级后先检查日志和插件开关，再检查定时任务。需要回滚时先停机，再恢复对应版本的程序和数据。不要提交密钥、真实聊天日志、用户标识或数据库。共享日志前可将 `LogMessageContent` 设为 `false`，并另行遮盖账号信息。
 
@@ -60,11 +60,67 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 
 ### 插件配置
 
-`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时使用插件名。已有插件改名时应显式指定旧目录。`p.Folder()` 返回带尾部分隔符的路径。
+`Plugin.Config` 接受带默认值的非空结构体指针。引擎在 `OnStart` 前读取 `data/<DataFolder>/config.json`，缺少文件时写入默认值。省略 `DataFolder` 时不创建插件目录，`p.Folder()` 返回空字符串。使用 `Config` 或独立 `SettingsDB` 时须显式指定 `DataFolder`，此时 `p.Folder()` 返回带尾部分隔符的路径。
 
 - `p.LoadConfig()` 把文件字段合并到当前配置。解析失败时保留原值。`p.SaveConfig()` 先写临时文件，再替换配置。两者都返回错误，并发读写时由插件持锁。
 - `data/echo/config.json` 管理 `Font` 和 `Width`，默认宽度为 850。`data/time/config.json` 的 `AskTimeoutSeconds` 默认 60 秒。`data/图片/config.json` 统一配置 `Referer` 和 `Sources`，别名共用同一来源。修改后重启生效。
-- AI 正文含 Markdown 格式或超过 200 个 Unicode 码点时，`ctx.SendMarkdownImage` 调用 `echo.draw.mdnf`，返回 PNG 字节。消息绘制禁用嵌入图片加载，绘制或发送失败则回退到文本。token 统计不参与阈值判断。
+- ChatGPT 仅对最终 AI 回答尝试 Markdown 绘图。配置提示、控制消息、工具确认和错误信息直接发送纯文本。`ctx.SendMarkdownImage` 调用 `echo.draw.mdnf`，返回 PNG 字节。消息绘制禁用嵌入图片加载，绘制或发送失败则回退到文本。Token 统计仅附在绘图中。
+
+### 插件数据库
+
+注册后可保存 `db := en.DB()`，在 `OnStart` 或消息处理器中读写。`en.DB()` 始终使用共享库，插件开关也统一保存在共享库。值按 JSON 存储，支持结构体、切片、map 和基本类型。
+
+```go
+db := en.DB()
+room := db.Room(ctx)
+model := rosm.GetOr(room, "model", "default")
+if err := room.Set("model", model); err != nil {
+    return err
+}
+coins, err := db.User(ctx).Incr("coins", 1)
+```
+
+| 入口 | 作用域 |
+| --- | --- |
+| `db` | 当前插件全局，所有平台和账号共享 |
+| `db.Room(ctx)` | 当前群或频道，私聊按用户区分 |
+| `db.User(ctx)` | 同一平台的用户，跨房间 |
+| `db.Session(ctx)` | 当前房间的当前用户 |
+
+`config/rosm.json` 中 `DBSeparateByBot` 默认为 `false`，同平台机器人共享相同身份键的数据。设为 `true` 后，三个作用域和插件开关按机器人账号隔离。切换后重启生效，独立和共享模式使用不同键，不自动合并。该选项不改变消息等待、对话内存或权限。旧版按插件名建的表不再读取。
+
+- `rosm.Get[T](db, key)` 和 `db.Get(key, &v)` 在缺失时返回 `sql.ErrNoRows`。`db.Load(key, &v)` 在缺失时保留默认值。`rosm.GetOr` 在任意读取错误时返回默认值。`db.Delete(key)` 仅删除当前作用域的业务值。
+- `rosm.Update(room, "settings", func(r *Settings) { r.Model = model })` 原子读改写，缺失时从零值开始。`rosm.UpdateE` 的回调可返回错误取消修改。
+- 多键操作用 `db.Transaction(func(tx rosm.Store) error { ... })`。回调内只使用 `tx` 和 `tx.Room(ctx)` 等派生句柄操作同一个库，避免单连接等待自身。回调返回错误或发生 panic 时回滚。
+- `ctx.SetPluginEnabled(name, enabled)` 修改当前房间的插件开关。引擎启动时载入开关，写入成功后更新内存缓存。直接改库需重启才能刷新缓存。
+
+### 额外数据库
+
+需要自定义表时，同时指定 `DataFolder` 和 `SettingsDB`。引擎在 `OnStart` 前打开额外文件，默认不创建任何业务表。`en.Mydb()` 返回标准 `*sql.DB`，未配置时返回 `nil`。引擎在 `OnClose` 之后关闭连接，插件无需自行关闭。各插件的额外库使用各自的文件路径。
+
+```go
+var en = rosm.Register(rosm.Plugin{
+    Name: "签到", DataFolder: "sign", SettingsDB: "sign.db",
+})
+var settings = en.DB() // data/regulate/settings.db
+var points rosm.Store
+
+func init() {
+    en.OnStart(func() error {
+        raw := en.Mydb() // data/sign/sign.db
+        if _, err := raw.Exec("CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY, note TEXT)"); err != nil {
+            return err
+        }
+        var err error
+        points, err = en.CreateStore("points")
+        return err
+    })
+}
+```
+
+- 自定义表用 `en.Mydb().Exec`、`Query`、`BeginTx` 等方法，自行决定字段、索引和账号隔离方式。定时消息插件的 `tasks.db` 使用这种方式。
+- `en.CreateStore("points")` 在额外库创建或打开标准表，支持 `points.User(ctx).Incr("coins", 1)`、`rosm.Get[T]`、`rosm.Update` 和 `Transaction` 等共享库接口，遵循 `DBSeparateByBot`。按需创建多张表，表名应与自定义表分开。
+- 同名键在不同文件、不同表中互相独立。一个事务只覆盖当前连接，不能跨库提交。调整 `SettingsDB` 不会自动搬移已有数据。
 
 ### 匹配与帮助
 
@@ -72,8 +128,8 @@ go build -ldflags "-X github.com/lianhong2758/RosmBot-MUL/kanban.Version=v0.2" -
 - `OnMessage`、`OnWord`、`OnCommand`、`OnRex` 默认阻断。需要继续匹配时使用 `Block(false)`。只允许主人使用的指令加 `Require(rosm.Master)`。
 - 使用 `ctx.Send(message.Text("收到"))` 回复。`ctx.SendCustom` 用于平台特有请求。返回值中 `code` 为 `"0"` 表示成功，`id` 为平台消息 ID。跨房间发送时创建新上下文，避免修改原始事件。
 
-- `OnCommand` 按 `CmdStar` 建立独立索引，位于 `OnWord` 之后、`OnRex` 之前。`ctx.Keyword` 包含前缀，`ctx.Arg(0)` 保留全文，`ctx.Arg(1)` 起按空白分词。需要保留正文空格、换行或支持无空格参数时使用 `OnRex`。
-- `Usage` 和 `Description` 提供参数说明和功能描述。`p.Commands()` 返回帮助快照，供 `/用法` 使用。`/help` 展示插件名称、当前会话的启用状态和 `Plugin.Description`，缺少简介时显示“暂无介绍”。`Plugin.Help` 可补充特殊语法。`Hidden()` 从自动帮助和纠错中隐藏指令，权限仍需单独设置。
+- `OnCommand` 按 `CmdStar` 建立独立索引，位于 `OnWord` 之后、`OnRex` 之前。`ctx.Keyword` 包含前缀，`ctx.Arg(0)` 保留全文，`ctx.Arg(1)` 起按空白分词。需要保留正文空格、换行或支持无空格参数时，使用 `OnRex` 匹配原始消息，正则不会自动处理 `CmdStar` 前缀。
+- `Usage` 和 `Description` 提供参数说明和功能描述。`p.Commands()` 返回帮助快照，供 `用法` 使用。`help` 展示插件名称、当前会话的启用状态和 `Plugin.Description`，缺少简介时显示“暂无介绍”。`Usage(用法...)` 继承 `Require` 的权限。`UsageFor(权限, 用法...)` 仅指定展示分组，不改变实际权限。两者都可重复调用，`Description()` 说明最近追加的一条用法，多参数时只说明最后一条。没有声明用法时，它说明命令本身。`Hidden()` 从自动帮助和纠错中隐藏指令，权限仍需单独设置。
 - 使用 `Private()`、`Group()`、`AtMe()`、`NoAt()`、`AtCount(n)` 简化条件。`Priority(n)` 设置事件和正则优先级。
 
 ### 指令纠错与权限提示

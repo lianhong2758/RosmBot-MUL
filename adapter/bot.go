@@ -1,6 +1,7 @@
 package adapter
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
@@ -84,4 +85,18 @@ func NewCtxWithPad(bottype, botid, padString string) *rosm.Ctx {
 func NewCtxWithTypeAndPad(botid, typeAndTypeString string) *rosm.Ctx {
 	types, pad := tool.SplitPlatformRoomKey(typeAndTypeString)
 	return NewCtxWithPad(types, botid, pad)
+}
+
+// ActivePlatforms 返回有在线实例的平台名，不包含账号信息。
+func ActivePlatforms() []string {
+	adapterMu.RLock()
+	defer adapterMu.RUnlock()
+	var names []string
+	for name, group := range bots {
+		if len(group) > 0 {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }

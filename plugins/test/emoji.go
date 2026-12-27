@@ -16,8 +16,7 @@ func init() {
 	rosm.Register(rosm.Plugin{
 		Name:        "emoji",
 		Description: "将两个表情符号合成为一张新表情",
-		Help:        "- [emoji][emoji]",
-	}).OnAllMessage().Block(true).SetRule(func(ctx *rosm.Ctx) bool {
+	}).OnAllMessage().Usage("[emoji][emoji]").Block(true).SetRule(func(ctx *rosm.Ctx) bool {
 		if len(ctx.Message) == 2 {
 			r1 := face2emoji(ctx.Message[0])
 			if _, ok := emojis[r1]; !ok {

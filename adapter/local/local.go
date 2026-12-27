@@ -180,7 +180,11 @@ func (bot *Bot) BotSend(ctx *rosm.Ctx, segments ...message.MessageSegment) rosm.
 	default:
 	}
 	entry := Entry{ID: uuid.NewString(), Direction: "bot", Time: time.Now(), UserID: bot.card.BotID, UserName: "RosmBot", GroupID: ctx.GroupID, GuildID: ctx.GuildID, ReplyTo: ctx.MessageID}
-	entry.Segments = bot.prepareSegments(ctx, segments)
+	prepared, err := bot.prepareSegments(ctx, segments)
+	if err != nil {
+		return rosm.H{"code": "1", "state": err.Error()}
+	}
+	entry.Segments = prepared
 	bot.hub.publish(packet{Kind: "message", Message: &entry})
 	return rosm.H{"id": entry.ID, "code": "0", "state": "ok"}
 }

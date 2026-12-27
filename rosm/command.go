@@ -28,21 +28,42 @@ func commandName(text string) string {
 	return text
 }
 
-func (m *Matcher) Usage(s string) *Matcher       { m.info.Usage = s; return m }
-func (m *Matcher) Description(s string) *Matcher { m.info.Description = s; return m }
-func (m *Matcher) Hidden() *Matcher              { m.info.Hidden = true; return m }
-func (m *Matcher) Private() *Matcher             { return m.Guard(func(ctx *Ctx) bool { return ctx.IsPrivate }) }
-func (m *Matcher) Group() *Matcher               { return m.Guard((*Ctx).IsGroup) }
-func (m *Matcher) AtMe() *Matcher                { return m.Guard(OnlyAtMe()) }
-func (m *Matcher) NoAt() *Matcher                { return m.Guard(NoAtForOther()) }
-func (m *Matcher) AtCount(n int) *Matcher        { return m.Guard(OnlyAtN(n)) }
+// Description 说明最近一条用法。没有声明用法时，说明命令本身。
+func (m *Matcher) Description(s string) *Matcher {
+	if n := len(m.usages); n > 0 {
+		m.usages[n-1].Description = s
+	} else {
+		m.info.Description = s
+	}
+	return m
+}
 
-// Commands 按注册顺序返回帮助快照。每个关键词只展示首选前缀。
+func (m *Matcher) Hidden() *Matcher       { m.info.Hidden = true; return m }
+func (m *Matcher) Private() *Matcher      { return m.Guard(func(ctx *Ctx) bool { return ctx.IsPrivate }) }
+func (m *Matcher) Group() *Matcher        { return m.Guard((*Ctx).IsGroup) }
+func (m *Matcher) AtMe() *Matcher         { return m.Guard(OnlyAtMe()) }
+func (m *Matcher) NoAt() *Matcher         { return m.Guard(NoAtForOther()) }
+func (m *Matcher) AtCount(n int) *Matcher { return m.Guard(OnlyAtN(n)) }
+
+// Usage 追加用法，展示时继承 Require 的权限。
+func (m *Matcher) Usage(usages ...string) *Matcher {
+	return m.UsageFor("", usages...)
+}
+
+// UsageFor 仅指定用法的展示分组，不改变执行权限。空权限继承 Require。
+func (m *Matcher) UsageFor(permission Permission, usages ...string) *Matcher {
+	for _, usage := range usages {
+		m.usages = append(m.usages, CommandInfo{Usage: usage, Permission: permission})
+	}
+	return m
+}
+
+// Commands 按注册顺序返回帮助快照，补充用法排在末尾。每个关键词只展示首选前缀。
 func (p *PluginNode) Commands() []CommandInfo {
-	var out []CommandInfo
+	var out, additional []CommandInfo
 	for _, m := range p.matchers {
 		info := m.info
-		if info.Hidden || len(info.Names) == 0 && info.Usage == "" {
+		if info.Hidden || len(info.Names) == 0 && len(m.usages) == 0 {
 			continue
 		}
 		info.Names = slices.Clone(info.Names)
@@ -54,7 +75,25 @@ func (p *PluginNode) Commands() []CommandInfo {
 				info.Names[i] = p.registry.commandPrefixes[0] + name
 			}
 		}
-		out = append(out, info)
+		if len(m.usages) == 0 {
+			out = append(out, info)
+			continue
+		}
+		for i, usage := range m.usages {
+			if usage.Permission == "" {
+				usage.Permission = info.Permission
+			}
+			if i == 0 {
+				usage.Names = info.Names
+				if usage.Description == "" {
+					usage.Description = info.Description
+				}
+				out = append(out, usage)
+			} else {
+				usage.Names = slices.Clone(info.Names)
+				additional = append(additional, usage)
+			}
+		}
 	}
-	return out
+	return append(out, additional...)
 }

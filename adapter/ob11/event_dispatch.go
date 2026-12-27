@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lianhong2758/RosmBot-MUL/message"
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 	log "github.com/sirupsen/logrus"
 	"github.com/tidwall/gjson"
@@ -54,6 +55,16 @@ func (b *Bot) convertEvent(e *Event) (rosm.Event, bool) {
 	case "notice":
 		preprocessNoticeEvent(e)
 		event.NoticeType = e.NoticeType
+		if (e.NoticeType == rosm.UpFile || e.NoticeType == "offline_file") && e.File != nil {
+			if e.NoticeType == "offline_file" {
+				event.IsPrivate = true
+				event.GroupID = "-" + event.User.ID
+			}
+			event.Message = message.Message{{Type: "file", Data: message.H{
+				"file_id": e.File.ID, "name": e.File.Name,
+				"url": e.File.URL, "busid": strconv.FormatInt(e.File.BusID, 10),
+			}}}
+		}
 		event.IsAtMe = e.IsToMe
 		event.PlatformType = e.NoticeType
 	case "request":

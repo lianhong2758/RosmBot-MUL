@@ -3,8 +3,10 @@ package time
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/lianhong2758/RosmBot-MUL/adapter"
 	"github.com/lianhong2758/RosmBot-MUL/message"
@@ -44,6 +46,7 @@ func init() {
 		Description: "按设定的时间自动执行指令",
 		Config:      &cfg,
 		DataFolder:  "time",
+		SettingsDB:  "tasks.db",
 	})
 	en.OnRex(`^/记录在(.*)的指令$`).Require(rosm.Master).NoAt().Usage("/记录在<cron 表达式>的指令").Handle(func(ctx *rosm.Ctx) {
 		reply, err := ctx.Ask("发送想要记录的指令:", time.Duration(cfg.AskTimeoutSeconds)*time.Second)
@@ -80,11 +83,16 @@ func init() {
 		registerJob(m.Key, id)
 		ctx.Send(message.Text("记录指令成功!"))
 	})
-	en.OnRex(`^/删除指令(.*)`).Require(rosm.Master).Suggest("/删除指令").Usage("<指令>").Handle(func(ctx *rosm.Ctx) {
-		// 允许往正在执行的 cron 中添加任务
+	en.OnCommand("删除指令").Require(rosm.Master).Usage("<指令>").Handle(func(ctx *rosm.Ctx) {
+		order := strings.TrimLeftFunc(ctx.Text[len(ctx.Keyword):], unicode.IsSpace)
+		if order == "" {
+			ctx.Send(message.Text("用法：删除指令 <指令>"))
+			return
+		}
+		// 任务键使用原始指令，保留内部空白和换行。
 		jobsMu.Lock()
 		defer jobsMu.Unlock()
-		key := commandKey(ctx, ctx.Arg(1), ctx.AtList)
+		key := commandKey(ctx, order, ctx.AtList)
 		if id, ok := entryIDMap[key]; ok {
 			if err := TimeDB.Delete(key); err != nil {
 				ctx.Send(message.Text("ERROR: ", err))
@@ -102,7 +110,7 @@ func init() {
 		if cfg.AskTimeoutSeconds <= 0 {
 			cfg.AskTimeoutSeconds = 60
 		}
-		if err := initDB(en.Folder() + "tasks.db"); err != nil {
+		if err := TimeDB.init(en.Mydb()); err != nil {
 			return err
 		}
 		cronRun(TimeDB)
@@ -110,10 +118,7 @@ func init() {
 	})
 	en.OnClose(func() error {
 		<-c.Stop().Done()
-		if TimeDB.sql == nil {
-			return nil
-		}
-		return TimeDB.sql.Close()
+		return nil
 	})
 }
 

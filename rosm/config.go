@@ -1,12 +1,14 @@
 package rosm
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 
 	"github.com/lianhong2758/RosmBot-MUL/kanban"
 	"github.com/sirupsen/logrus"
@@ -52,6 +54,9 @@ func CreateConfig(path string, v any) error {
 func (p *PluginNode) configPath() string { return filepath.Join(p.Folder(), "config.json") }
 
 func (p *PluginNode) configValue() (reflect.Value, error) {
+	if p.Folder() == "" {
+		return reflect.Value{}, fmt.Errorf("rosm: %s requires DataFolder for Config", p.Name())
+	}
 	v := reflect.ValueOf(p.meta.Config)
 	if v.Kind() != reflect.Pointer || v.IsNil() || v.Elem().Kind() != reflect.Struct {
 		return reflect.Value{}, fmt.Errorf("rosm: %s Config must be a non-nil struct pointer", p.Name())
@@ -86,7 +91,12 @@ func (p *PluginNode) LoadConfig() error {
 	if err = json.Unmarshal(data, next.Interface()); err != nil {
 		return err
 	}
+	snapshot, err := json.Marshal(next.Interface())
+	if err != nil {
+		return err
+	}
 	dst.Set(next.Elem())
+	p.configSnapshot = snapshot
 	return nil
 }
 
@@ -95,7 +105,20 @@ func (p *PluginNode) SaveConfig() error {
 	if _, err := p.configValue(); err != nil {
 		return err
 	}
-	return CreateConfig(p.configPath(), p.meta.Config)
+	next, err := json.Marshal(p.meta.Config)
+	if err != nil {
+		return err
+	}
+	if err = CreateConfig(p.configPath(), json.RawMessage(next)); err != nil {
+		return err
+	}
+	if p.configSnapshot != nil && !bytes.Equal(p.configSnapshot, next) {
+		if fields := changedFields(p.configSnapshot, next); len(fields) > 0 {
+			logrus.Infof("[配置] 插件=%q 修改字段=%q", p.Name(), fields)
+		}
+	}
+	p.configSnapshot = next
+	return nil
 }
 
 // adapter config 路径./config
@@ -108,13 +131,14 @@ func GetRosmConfig() *RosmConfig {
 }
 
 var config = &RosmConfig{
+	DBSeparateByBot:   false,
 	LogLevel:          logrus.InfoLevel,
 	LogReceive:        true,
 	LogSend:           true,
 	LogMessageContent: true,
 	LogMaxLength:      200,
 	ApiTimeout:        30,
-	BotName:           []string{"雪儿", "梦雪"},
+	BotName:           []string{"雪儿"},
 	CmdStar:           []string{"/", ""},
 }
 
@@ -134,6 +158,7 @@ func loadFrameworkConfig(path string) error {
 }
 
 type RosmConfig struct {
+	DBSeparateByBot   bool // 同一平台按机器人账号区分数据库作用域与开关
 	LogLevel          logrus.Level
 	LogReceive        bool
 	LogSend           bool
@@ -149,4 +174,24 @@ func GetRandBotName() string {
 		return "机器人"
 	}
 	return config.BotName[rand.IntN(len(config.BotName))]
+}
+
+// 只记录发生变化的顶层字段名，不把密钥、预设正文等值写入日志。
+func changedFields(before, after []byte) []string {
+	var old, next map[string]json.RawMessage
+	if json.Unmarshal(before, &old) != nil || json.Unmarshal(after, &next) != nil {
+		return nil
+	}
+	var fields []string
+	for k, v := range next {
+		if !bytes.Equal(old[k], v) {
+			fields = append(fields, k)
+		}
+		delete(old, k)
+	}
+	for k := range old {
+		fields = append(fields, k)
+	}
+	sort.Strings(fields)
+	return fields
 }

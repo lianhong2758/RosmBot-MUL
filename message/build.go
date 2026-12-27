@@ -23,7 +23,7 @@ import (
 
 type H = map[string]string
 
-type Message  []MessageSegment
+type Message []MessageSegment
 
 type MessageSegment struct {
 	Type string `json:"type"`
@@ -51,6 +51,11 @@ func AT(uid string) MessageSegment {
 // at all
 func ATAll() MessageSegment {
 	return AT("all")
+}
+
+// FileByte 将文件内容和显示名称打包为独立文件消息。
+func FileByte(name string, data []byte) MessageSegment {
+	return MessageSegment{Type: "file", Data: H{"name": name, "file": "base64://" + base64.StdEncoding.EncodeToString(data)}}
 }
 
 // 发送普通图片

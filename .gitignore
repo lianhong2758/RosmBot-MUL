@@ -4,6 +4,10 @@
 # Binaries for programs and plugins
 *.exe
 *.exe~
+/RosmBot-MUL
 
-/plugins/myplugin/*
+/plugins/newapi
 /config/*
+
+# Go test files
+*_test.go
