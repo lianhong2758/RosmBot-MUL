@@ -8,6 +8,10 @@ import (
 	"os"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/latex"
+	"github.com/lianhong2758/gmd/extension/mermaid"
+	markfont "github.com/lianhong2758/gmd/font"
+	"github.com/sirupsen/logrus"
 	"golang.org/x/image/draw"
 )
 
@@ -42,8 +46,19 @@ func newRenderer(font string, width int, untrusted bool) (*gmd.Renderer, error) 
 	if err != nil {
 		return nil, err
 	}
+	emojiFont, _ := markfont.LoadFirstWindowsFont("seguiemj.ttf", "seguisym.ttf")
 	th, _ := gmd.Preset(gmd.ThemeWhite)
-	opts := gmd.Options{Width: width, Theme: &th, Font: fd, PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear, Strict: !untrusted}
+	opts := gmd.Options{
+		Width:          width,
+		Theme:          &th,
+		Font:           fd,
+		PNGCompression: png.BestSpeed,
+		ImageScaler:    draw.BiLinear,
+		Strict:         !untrusted,
+		EmojiFont:      emojiFont,
+		Extensions:     []gmd.Extension{latex.New(), mermaid.New()},
+		Warn:           func(err error) { logrus.Warnln("[gmd] Warn: ", err) },
+	}
 	if untrusted {
 		opts.ImageLoader = func(_, _ string) (image.Image, error) { return nil, errors.New("embedded images disabled") }
 	}
