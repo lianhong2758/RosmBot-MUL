@@ -19,6 +19,14 @@ func question(c *rosm.Ctx) string {
 	return c.Arg(1)
 }
 
+// 先解析本条消息的命令，再追加引用，避免引用内容触发搜索或上传。
+func withQuote(c *rosm.Ctx, body string) string {
+	if quote := strings.TrimSpace(c.GetReplyText()); quote != "" {
+		return strings.TrimSpace(body + "\n引用: " + quote)
+	}
+	return body
+}
+
 func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 	q := strings.TrimSpace(raw)
 	const prompt = "请发送文件/图片继续"
@@ -27,16 +35,15 @@ func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 	if err != nil {
 		return msg{}, err
 	}
-	m := text("user", q)
+	q, upload := strings.CutPrefix(q, "图片")
+	if !upload {
+		q, upload = strings.CutPrefix(q, "文件")
+	}
+	m := text("user", withQuote(c, strings.TrimSpace(q)))
 	// 只匹配原始指令，避免上传说明或附件文字触发搜索。
 	m.Search = strings.HasPrefix(raw, "搜索")
 	m.addAttachments(attachments)
-	rest, upload := strings.CutPrefix(q, "图片")
-	if !upload {
-		rest, upload = strings.CutPrefix(q, "文件")
-	}
 	if upload {
-		q = strings.TrimSpace(rest)
 		next, err := c.GetNextAttachment(prompt, timeout)
 		if err != nil {
 			return msg{}, err
@@ -48,7 +55,7 @@ func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 		}
 		m.addAttachments(attachments)
 		caption, _ := rosm.MatchText(next.Message, nil)
-		m.Content = strings.TrimSpace(q + "\n" + strings.TrimSpace(caption))
+		m.Content = strings.TrimSpace(m.Content + "\n" + withQuote(next, strings.TrimSpace(caption)))
 	}
 	if m.Content == "" && len(m.Attachments) == 0 {
 		return msg{}, errors.New("请在 // 后输入内容")

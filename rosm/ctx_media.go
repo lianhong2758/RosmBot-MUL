@@ -42,6 +42,12 @@ func (ctx *Ctx) replyMessage() message.Message {
 	return ctx.reply.message
 }
 
+// GetReplyText 返回直接引用的正文，与附件查询共用缓存。
+func (ctx *Ctx) GetReplyText() string {
+	body, _ := MatchText(ctx.replyMessage(), nil)
+	return body
+}
+
 func (ctx *Ctx) hasSegment(kinds ...string) bool {
 	matches := func(seg message.MessageSegment) bool { return slices.Contains(kinds, seg.Type) }
 	return slices.ContainsFunc(ctx.Message, matches) || slices.ContainsFunc(ctx.replyMessage(), matches)

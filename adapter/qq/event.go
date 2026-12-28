@@ -79,7 +79,7 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 	return rosm.NewCtx(c, e)
 }
 
-// ResolveReply 频道消息通过当前频道的消息接口读取附件。
+// ResolveReply 频道消息通过当前频道的消息接口读取正文和附件。
 func (c *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
 	if ctx.GuildID == "" {
 		return nil
@@ -89,7 +89,7 @@ func (c *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
 	if c.call(ctx.Context(), "GET", path, nil, &raw) != nil {
 		return nil
 	}
-	return appendAttachments(nil, raw.Attachments)
+	return appendAttachments(segments(raw.Content, raw.Mentions, false), raw.Attachments)
 }
 
 func appendAttachments(body message.Message, attachments []attachment) message.Message {
