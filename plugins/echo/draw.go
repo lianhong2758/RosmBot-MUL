@@ -2,8 +2,6 @@ package echo
 
 import (
 	"bytes"
-	"errors"
-	"image"
 	"image/png"
 	"os"
 
@@ -16,7 +14,7 @@ import (
 )
 
 func DrawMD(md, font, path string, width int) error {
-	r, err := newRenderer(font, width, false)
+	r, err := newRenderer(font, width)
 	if err != nil {
 		return err
 	}
@@ -25,7 +23,7 @@ func DrawMD(md, font, path string, width int) error {
 
 // 消息绘制只在内存中进行，不把 AI 回复持久化到公共图片目录。
 func (render *renderConfig) drawMessage(md string) ([]byte, error) {
-	r, err := newRenderer(render.Font, render.Width, true)
+	r, err := newRenderer(render.Font, render.Width)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +39,7 @@ func (render *renderConfig) drawMessage(md string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func newRenderer(font string, width int, untrusted bool) (*gmd.Renderer, error) {
+func newRenderer(font string, width int) (*gmd.Renderer, error) {
 	fd, err := os.ReadFile(font)
 	if err != nil {
 		return nil, err
@@ -54,13 +52,10 @@ func newRenderer(font string, width int, untrusted bool) (*gmd.Renderer, error) 
 		Font:           fd,
 		PNGCompression: png.BestSpeed,
 		ImageScaler:    draw.BiLinear,
-		Strict:         !untrusted,
+		Strict:         false,
 		EmojiFont:      emojiFont,
 		Extensions:     []gmd.Extension{latex.New(), mermaid.New()},
 		Warn:           func(err error) { logrus.Warnln("[gmd] Warn: ", err) },
-	}
-	if untrusted {
-		opts.ImageLoader = func(_, _ string) (image.Image, error) { return nil, errors.New("embedded images disabled") }
 	}
 	return gmd.New(opts)
 }
