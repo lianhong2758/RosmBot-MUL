@@ -16,7 +16,7 @@ func read(path string) string { b, _ := os.ReadFile(path); return strings.TrimSp
 func volumes() []capacity {
 	var out []capacity
 	seen := map[string]bool{}
-	for _, line := range strings.Split(read("/proc/self/mountinfo"), "\n") {
+	for line := range strings.SplitSeq(read("/proc/self/mountinfo"), "\n") {
 		left, right, ok := strings.Cut(line, " - ")
 		f := strings.Fields(left)
 		r := strings.Fields(right)
@@ -80,7 +80,7 @@ func collect(ctx context.Context) snapshot {
 	total, idle := parseCPU(read("/proc/stat"))
 	timer := time.NewTimer(400 * time.Millisecond)
 	defer timer.Stop()
-	for _, line := range strings.Split(read("/etc/os-release"), "\n") {
+	for line := range strings.SplitSeq(read("/etc/os-release"), "\n") {
 		if v, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
 			s.OS = strings.Trim(v, "\"")
 		}
@@ -89,7 +89,7 @@ func collect(ctx context.Context) snapshot {
 		s.OS = "Linux"
 	}
 	s.OS += " " + read("/proc/sys/kernel/osrelease")
-	for _, line := range strings.Split(read("/proc/cpuinfo"), "\n") {
+	for line := range strings.SplitSeq(read("/proc/cpuinfo"), "\n") {
 		k, v, _ := strings.Cut(line, ":")
 		if strings.TrimSpace(k) == "model name" || strings.TrimSpace(k) == "Hardware" {
 			s.CPU = strings.TrimSpace(v)

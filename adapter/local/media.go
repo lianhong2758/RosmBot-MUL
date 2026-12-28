@@ -72,8 +72,8 @@ func (bot *Bot) serveMedia(w http.ResponseWriter, r *http.Request) {
 
 func decodeImage(source string) ([]byte, error) {
 	encoded := ""
-	if strings.HasPrefix(source, "base64://") {
-		encoded = strings.TrimPrefix(source, "base64://")
+	if after, ok := strings.CutPrefix(source, "base64://"); ok {
+		encoded = after
 	}
 	if strings.HasPrefix(source, "data:image/") {
 		prefix, data, ok := strings.Cut(source, ",")

@@ -19,7 +19,7 @@ func parseCPU(data string) (total, idle uint64) {
 }
 func memStats(data string) (capacity, capacity) {
 	m := map[string]uint64{}
-	for _, line := range strings.Split(data, "\n") {
+	for line := range strings.SplitSeq(data, "\n") {
 		f := strings.Fields(line)
 		if len(f) >= 2 {
 			m[strings.TrimSuffix(f[0], ":")] = uintVal(f[1]) << 10

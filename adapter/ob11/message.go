@@ -39,7 +39,7 @@ func Node(id int64) message.MessageSegment {
 
 // CustomNode 自定义合并转发节点
 // https://github.com/botuniverse/onebot-11/tree/master/message/segment.md#%E5%90%88%E5%B9%B6%E8%BD%AC%E5%8F%91%E8%87%AA%E5%AE%9A%E4%B9%89%E8%8A%82%E7%82%B9
-func CustomNode(nickname string, userID int64, content interface{}) message.MessageSegment {
+func CustomNode(nickname string, userID int64, content any) message.MessageSegment {
 	var str string
 	switch c := content.(type) {
 	case string:

@@ -121,7 +121,7 @@ func (c *Bot) call(ctx context.Context, method, path string, body, out any) erro
 func (c *Bot) callBytes(ctx context.Context, method, path, mime string, data []byte, out any) error {
 	var err error
 	var invalid string
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		auth, e := c.authorization(ctx, invalid)
 		if e != nil {
 			return e

@@ -3,6 +3,7 @@ package rosm
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -100,11 +101,6 @@ func RexRule(rex string) Rule {
 // Notice事件匹配
 func NoticeRule(types ...string) Rule {
 	return func(ctx *Ctx) bool {
-		for _, v := range types {
-			if ctx.NoticeType == v {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(types, ctx.NoticeType)
 	}
 }

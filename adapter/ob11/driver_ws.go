@@ -51,9 +51,7 @@ func (w *WSClient) start(s *Service) (func() error, error) {
 		}
 		return (&net.Dialer{}).DialContext(ctx, network, addr)
 	}}
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
+	s.wg.Go(func() {
 		base := time.Duration(s.cfg.ReconnectInterval) * time.Second
 		delay := base
 		for s.ctx.Err() == nil {
@@ -79,6 +77,6 @@ func (w *WSClient) start(s *Service) (func() error, error) {
 			}
 			delay = min(delay*2, 30*time.Second)
 		}
-	}()
+	})
 	return nil, nil
 }

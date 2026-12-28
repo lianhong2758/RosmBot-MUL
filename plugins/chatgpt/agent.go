@@ -192,7 +192,7 @@ func run(ctx context.Context, c config, history []msg, q msg, master bool) (stri
 		definitions = toolkit.Definitions(c.WebSearch == "auto" || c.WebSearch == "manual" && q.Search)
 	}
 	budget := 16
-	for i := 0; i < 9; i++ {
+	for i := range 9 {
 		if i >= 8 || budget == 0 {
 			definitions = nil
 		}

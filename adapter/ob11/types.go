@@ -11,7 +11,7 @@ import (
 // Modified from https://github.com/catsworld/qq-bot-api
 
 // Params is the params of call api
-type Params map[string]interface{}
+type Params map[string]any
 
 // APIResponse is the response of calling API
 // https://github.com/botuniverse/onebot-11/blob/master/communication/ws.md

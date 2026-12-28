@@ -1,6 +1,10 @@
 package rosm
 
-import "github.com/lianhong2758/RosmBot-MUL/tool/rate"
+import (
+	"slices"
+
+	"github.com/lianhong2758/RosmBot-MUL/tool/rate"
+)
 
 type MatcherKind uint8
 
@@ -98,12 +102,7 @@ func (m *Matcher) SetRule(r ...Rule) *Matcher {
 
 func (m *Matcher) mulRule() Rule {
 	return func(ctx *Ctx) bool {
-		for _, value := range m.mul {
-			if value == ctx.Card().BotType {
-				return true
-			}
-		}
-		return false
+		return len(m.mul) > 0 && slices.Contains(m.mul, ctx.Card().BotType)
 	}
 }
 

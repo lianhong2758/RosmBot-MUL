@@ -12,7 +12,7 @@ import (
 
 // SendGroupMessage 发送群消息
 // https://github.com/botuniverse/onebot-11/blob/master/api/public.md#send_group_msg-%E5%8F%91%E9%80%81%E7%BE%A4%E6%B6%88%E6%81%AF
-func SendGroupMessage(ctx *rosm.Ctx, groupID int64, message interface{}) int64 {
+func SendGroupMessage(ctx *rosm.Ctx, groupID int64, message any) int64 {
 	rsp := CallAction(ctx, "send_group_msg", Params{ // 调用并保存返回值
 		"group_id": groupID,
 		"message":  message,
@@ -25,7 +25,7 @@ func SendGroupMessage(ctx *rosm.Ctx, groupID int64, message interface{}) int64 {
 
 // SendPrivateMessage 发送私聊消息
 // https://github.com/botuniverse/onebot-11/blob/master/api/public.md#send_private_msg-%E5%8F%91%E9%80%81%E7%A7%81%E8%81%8A%E6%B6%88%E6%81%AF
-func SendPrivateMessage(ctx *rosm.Ctx, userID int64, message interface{}) int64 {
+func SendPrivateMessage(ctx *rosm.Ctx, userID int64, message any) int64 {
 	rsp := CallAction(ctx, "send_private_msg", Params{
 		"user_id": userID,
 		"message": message,
@@ -57,7 +57,7 @@ func SendPrivateForwardMessage(ctx *rosm.Ctx, userID int64, message message.Mess
 // ForwardFriendSingleMessage 转发单条消息到好友
 //
 // https://llonebot.github.io/zh-CN/develop/extends_api
-func ForwardFriendSingleMessage(ctx *rosm.Ctx, userID int64, messageID interface{}) APIResponse {
+func ForwardFriendSingleMessage(ctx *rosm.Ctx, userID int64, messageID any) APIResponse {
 	return CallAction(ctx, "forward_friend_single_msg", Params{
 		"user_id":    userID,
 		"message_id": messageID,
@@ -67,7 +67,7 @@ func ForwardFriendSingleMessage(ctx *rosm.Ctx, userID int64, messageID interface
 // ForwardGroupSingleMessage 转发单条消息到群
 //
 // https://llonebot.github.io/zh-CN/develop/extends_api
-func ForwardGroupSingleMessage(ctx *rosm.Ctx, groupID int64, messageID interface{}) APIResponse {
+func ForwardGroupSingleMessage(ctx *rosm.Ctx, groupID int64, messageID any) APIResponse {
 	return CallAction(ctx, "forward_group_single_msg", Params{
 		"group_id":   groupID,
 		"message_id": messageID,
@@ -79,7 +79,7 @@ func ForwardGroupSingleMessage(ctx *rosm.Ctx, groupID int64, messageID interface
 // https://llonebot.github.io/zh-CN/develop/extends_api
 //
 // emoji_id 参考 https://bot.q.qq.com/wiki/develop/api-v2/openapi/emoji/model.html#EmojiType
-func SetMessageEmojiLike(ctx *rosm.Ctx, messageID interface{}, emojiID rune) error {
+func SetMessageEmojiLike(ctx *rosm.Ctx, messageID any, emojiID rune) error {
 	rsp, err := Call(ctx, "set_msg_emoji_like", Params{
 		"message_id": messageID,
 		"emoji_id":   strconv.Itoa(int(emojiID)),
@@ -176,7 +176,7 @@ func MarkThisMessageAsRead(ctx *rosm.Ctx) APIResponse {
 }
 
 // SendGuildChannelMessage 发送频道消息
-func SendGuildChannelMessage(ctx *rosm.Ctx, guildID, channelID string, message interface{}) string {
+func SendGuildChannelMessage(ctx *rosm.Ctx, guildID, channelID string, message any) string {
 	rsp := CallAction(ctx, "send_guild_channel_msg", Params{
 		"guild_id":   guildID,
 		"channel_id": channelID,

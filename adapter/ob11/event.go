@@ -24,7 +24,7 @@ type Event struct {
 	SelfID         int64           `json:"self_id"`
 	SelfTinyID     string          `json:"self_tiny_id"`
 	RawMessage     string          `json:"raw_message"` // raw_message is always string
-	Anonymous      interface{}     `json:"anonymous"`
+	Anonymous      any             `json:"anonymous"`
 	AnonymousFlag  string          `json:"anonymous_flag"` // This field is deprecated and will get removed, see #11
 	Event          string          `json:"event"`
 	NoticeType     string          `json:"notice_type"` // This field is deprecated and will get removed, see #11

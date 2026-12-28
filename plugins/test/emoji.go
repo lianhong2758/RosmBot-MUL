@@ -37,7 +37,7 @@ func init() {
 		r1, r2 := r[0], r[1]
 		ctxTimeout, cancel := context.WithTimeout(ctx.Context(), 10*time.Second)
 		defer cancel()
-		for i := 0; i < 2; i++ {
+		for range 2 {
 			url := fmt.Sprintf(bed, emojis[r1], r1, r1, r2)
 			req, err := http.NewRequestWithContext(ctxTimeout, http.MethodHead, url, nil)
 			if err != nil {

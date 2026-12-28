@@ -2,6 +2,7 @@ package local
 
 import (
 	"encoding/json"
+	"slices"
 	"sync"
 	"time"
 
@@ -99,9 +100,9 @@ func (bot *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
 	hub := &bot.hub
 	hub.Lock()
 	var data []byte
-	for i := len(hub.history) - 1; i >= 0; i-- {
-		if hub.history[i].id == ctx.ReplyMessageID {
-			data = hub.history[i].data
+	for _, event := range slices.Backward(hub.history) {
+		if event.id == ctx.ReplyMessageID {
+			data = event.data
 			break
 		}
 	}

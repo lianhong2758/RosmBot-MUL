@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 
 	log "github.com/sirupsen/logrus"
@@ -146,8 +147,8 @@ func (e *Engine) close() error {
 	e.next.close()
 	err := e.adapters.Close()
 	e.wg.Wait()
-	for i := len(e.active) - 1; i >= 0; i-- {
-		if f := e.active[i].close; f != nil {
+	for _, plugin := range slices.Backward(e.active) {
+		if f := plugin.close; f != nil {
 			err = errors.Join(err, f())
 		}
 	}

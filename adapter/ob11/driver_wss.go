@@ -80,14 +80,12 @@ func (w *WSServer) start(s *Service) (func() error, error) {
 		}
 	})}
 	log.Info("[ob11/WSS] 监听 ", listener.Addr())
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
+	s.wg.Go(func() {
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("[ob11/WSS] ", err)
 			s.cancel()
 		}
-	}()
+	})
 	return server.Close, nil
 }
 
