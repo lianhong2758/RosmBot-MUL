@@ -83,9 +83,11 @@ type Mention struct {
 
 // 群聊消息
 type RawGroupMessage struct {
-	Scene       MessageScene `json:"message_scene"`
-	Attachments []attachment `json:"attachments"`
-	Mentions    []Mention    `json:"mentions"`
+	Scene       MessageScene     `json:"message_scene"`
+	MessageType int              `json:"message_type"`
+	Elements    []messageElement `json:"msg_elements"`
+	Attachments []attachment     `json:"attachments"`
+	Mentions    []Mention        `json:"mentions"`
 	Author      struct {
 		ID           string `json:"id"`
 		MemberOpenid string `json:"member_openid"`
@@ -99,8 +101,10 @@ type RawGroupMessage struct {
 
 // 私聊消息
 type RawPrivateMessage struct {
-	Scene       MessageScene `json:"message_scene"`
-	Attachments []attachment `json:"attachments"`
+	Scene       MessageScene     `json:"message_scene"`
+	MessageType int              `json:"message_type"`
+	Elements    []messageElement `json:"msg_elements"`
+	Attachments []attachment     `json:"attachments"`
 	Author      struct {
 		ID         string `json:"id"`
 		UserOpenid string `json:"user_openid"`
@@ -110,9 +114,17 @@ type RawPrivateMessage struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
+type messageElement struct {
+	MessageType int          `json:"message_type"`
+	Index       string       `json:"msg_idx"`
+	Content     string       `json:"content"`
+	Attachments []attachment `json:"attachments"`
+}
+
 // 只保留引用需要的索引，忽略 ext 中其他凭据。
 type MessageScene struct {
-	Index string `json:"-"`
+	Index    string `json:"-"`
+	RefIndex string `json:"-"`
 }
 
 func (s *MessageScene) UnmarshalJSON(data []byte) error {
@@ -122,11 +134,17 @@ func (s *MessageScene) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
 	}
-	s.Index = ""
+	*s = MessageScene{}
 	for _, x := range v.Ext {
-		if id, ok := strings.CutPrefix(x, "msg_idx="); ok {
-			s.Index = id
-			break
+		key, value, ok := strings.Cut(x, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "msg_idx":
+			s.Index = value
+		case "ref_msg_idx":
+			s.RefIndex = value
 		}
 	}
 	return nil

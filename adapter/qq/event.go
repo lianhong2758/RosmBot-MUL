@@ -22,6 +22,7 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		}
 		e.Raw = r
 		attachments = r.Attachments
+		e.ReplyMessageID, e.ReplyMessage = quotedMessage(r.Scene.RefIndex, r.MessageType, r.Elements)
 		e.User.ID = cmp.Or(r.Author.UserOpenid, r.Author.ID)
 		e.GroupID = e.User.ID
 		e.IsPrivate = true
@@ -35,6 +36,7 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		}
 		e.Raw = r
 		attachments = r.Attachments
+		e.ReplyMessageID, e.ReplyMessage = quotedMessage(r.Scene.RefIndex, r.MessageType, r.Elements)
 		e.GroupID = cmp.Or(r.GroupOpenid, r.GroupID)
 		e.User.ID = cmp.Or(r.Author.MemberOpenid, r.Author.ID)
 		e.User.Name = e.User.ID[max(0, len(e.User.ID)-8):]
@@ -77,6 +79,24 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 	e.Message = appendAttachments(e.Message, attachments)
 	e.Text, e.AtList = rosm.MatchText(e.Message, nil)
 	return rosm.NewCtx(c, e)
+}
+
+// 群聊和单聊优先按引用索引匹配。单条引用有时只有类型标记，没有可匹配的索引。
+func quotedMessage(index string, kind int, elements []messageElement) (string, message.Message) {
+	const quote = 103
+	for _, elem := range elements {
+		matched := index != "" && elem.Index == index
+		singleQuote := len(elements) == 1 && (kind == quote || elem.MessageType == quote || (index != "" && elem.Index == ""))
+		if !matched && !singleQuote {
+			continue
+		}
+		var body message.Message
+		if elem.Content != "" {
+			body = append(body, message.Text(elem.Content))
+		}
+		return cmp.Or(index, elem.Index), appendAttachments(body, elem.Attachments)
+	}
+	return index, nil
 }
 
 // ResolveReply 频道消息通过当前频道的消息接口读取正文和附件。
