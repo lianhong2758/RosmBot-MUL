@@ -8,7 +8,7 @@ func (ctx *Ctx) IsOwner() bool { return ctx.Bot != nil && ctx.Bot.OnlyOverHost(c
 func (ctx *Ctx) IsAdmin() bool { return ctx.Bot != nil && ctx.Bot.OnlyOverAdministrator(ctx) }
 
 func (ctx *Ctx) IsReply() bool {
-	return ctx.ReplyID != "" || (ctx.Bot != nil && ctx.Bot.OnlyReply(ctx))
+	return ctx.ReplyMessageID != "" || len(ctx.ReplyMessage) > 0 || (ctx.Bot != nil && ctx.Bot.OnlyReply(ctx))
 }
 
 func (ctx *Ctx) IsGroup() bool { return !ctx.IsPrivate && ctx.GroupID != "" && ctx.GuildID == "" }

@@ -24,22 +24,23 @@ type Ctx struct {
 
 // Event 保存平台归一化后的事件。Raw 仅供平台特有功能读取。
 type Event struct {
-	Type         EventType
-	PlatformType string
-	NoticeType   string
-	MessageID    string
-	Message      message.Message
-	Text         string
-	GroupID      string
-	GuildID      string
-	GroupName    string
-	User         User
-	AtList       []string
-	IsAtMe       bool
-	IsPrivate    bool
-	ReplyID      string
-	Time         time.Time
-	Raw          any
+	Type           EventType
+	PlatformType   string
+	NoticeType     string
+	MessageID      string
+	Message        message.Message
+	ReplyMessageID string
+	ReplyMessage   message.Message
+	Text           string
+	GroupID        string
+	GuildID        string
+	GroupName      string
+	User           User
+	AtList         []string
+	IsAtMe         bool
+	IsPrivate      bool
+	Time           time.Time
+	Raw            any
 }
 
 type User struct {
@@ -68,7 +69,7 @@ func NewCtx(bot Bot, event Event) *Ctx {
 		event.IsPrivate = true
 	}
 	ctx := &Ctx{Bot: bot, Event: event}
-	if event.ReplyID != "" {
+	if event.ReplyMessageID != "" {
 		ctx.reply = new(replyCache)
 	}
 	if b, ok := bot.(interface{ Engine() *Engine }); ok {

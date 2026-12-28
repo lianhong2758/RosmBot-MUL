@@ -100,7 +100,7 @@ func (bot *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
 	hub.Lock()
 	var data []byte
 	for i := len(hub.history) - 1; i >= 0; i-- {
-		if hub.history[i].id == ctx.ReplyID {
+		if hub.history[i].id == ctx.ReplyMessageID {
 			data = hub.history[i].data
 			break
 		}

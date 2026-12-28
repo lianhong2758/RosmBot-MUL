@@ -151,7 +151,7 @@ en.OnCommand("设置模型").
 
 ### 事件与参数
 
-通过 `ctx.Text`、`ctx.Message`、`ctx.User.ID`、`ctx.MessageID`、`ctx.GroupID`、`ctx.GuildID` 和 `ctx.ReplyID` 读取事件。适配器用 `rosm.NewCtx(bot, event)` 创建上下文，收到消息时调用 `ctx.Dispatch()`。内部重放用 `ctx.RunWord()`。
+通过 `ctx.Text`、`ctx.Message`、`ctx.User.ID`、`ctx.MessageID`、`ctx.GroupID`、`ctx.GuildID` 读取事件。引用 ID 和随事件提供的消息段分别为 `ctx.ReplyMessageID` 和 `ctx.ReplyMessage`，按需获取引用正文用 `ctx.GetReplyText()`。适配器用 `rosm.NewCtx(bot, event)` 创建上下文，收到消息时调用 `ctx.Dispatch()`。内部重放用 `ctx.RunWord()`。
 
 正则匹配的 `ctx.Arg(0)` 是完整匹配，捕获组从 1 开始。`ctx.Arg`、ArgInt、ArgInt64、ArgFloat64 和 ArgBool 在越界或转换失败时返回零值。若需要区分非法输入和数字零，请自行解析原字符串。
 

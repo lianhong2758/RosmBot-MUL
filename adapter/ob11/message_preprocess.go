@@ -11,10 +11,13 @@ import (
 func preprocessMessageEvent(e *Event) string {
 	segments := ParseMessage(e.NativeMessage)
 	body := segments[:0]
-	e.ReplyMessageID = ""
+	e.ReplyMessageID, e.ReplyMessage = "", nil
 	for _, seg := range segments {
 		if seg.Type == "reply" {
-			e.ReplyMessageID = seg.Data["id"]
+			e.ReplyMessageID, e.ReplyMessage = seg.Data["id"], nil
+			if text := seg.Data["text"]; text != "" {
+				e.ReplyMessage = message.Message{message.Text(text)}
+			}
 			continue
 		}
 		if seg.Type == "at" {

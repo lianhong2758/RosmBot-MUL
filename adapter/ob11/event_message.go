@@ -41,6 +41,7 @@ func convertMessage(e *Event, event rosm.Event) (rosm.Event, bool) {
 	event.Message = e.Message
 	event.AtList = e.AtList
 	event.IsAtMe = e.IsToMe
-	event.ReplyID = e.ReplyMessageID
+	event.ReplyMessageID = e.ReplyMessageID
+	event.ReplyMessage = e.ReplyMessage
 	return event, true
 }

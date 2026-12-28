@@ -7,7 +7,7 @@ import (
 )
 
 func (c *Bot) OnlyReply(ctx *rosm.Ctx) bool {
-	return ctx.ReplyID != ""
+	return ctx.ReplyMessageID != "" || len(ctx.ReplyMessage) > 0
 }
 
 // 群和私聊使用平台返回的 OpenID，频道使用用户 ID。仅信任显式配置的账号。

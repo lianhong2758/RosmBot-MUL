@@ -158,7 +158,7 @@ func (bot *Bot) OnlyReply(ctx *rosm.Ctx) bool {
 	if ctx == nil {
 		return false
 	}
-	return ctx.ReplyID != ""
+	return ctx.ReplyMessageID != "" || len(ctx.ReplyMessage) > 0
 }
 
 func roleOf(ctx *rosm.Ctx) string {

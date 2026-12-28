@@ -1,17 +1,14 @@
 package ob11
 
 import (
+	"slices"
+
 	"github.com/lianhong2758/RosmBot-MUL/rosm"
 )
 
 // 是否是主人权限
 func OnlyMaster(ctx *rosm.Ctx) bool {
-	for _, v := range ctx.Card().Master {
-		if v == ctx.User.ID {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(ctx.Card().Master, ctx.User.ID)
 }
 
 // 群主权限以上
@@ -27,7 +24,7 @@ func OnlyOverAdministrator(ctx *rosm.Ctx) bool {
 
 // 触发消息是否是回复消息
 func OnlyReply(ctx *rosm.Ctx) bool {
-	return ctx.ReplyID != ""
+	return ctx.ReplyMessageID != "" || len(ctx.ReplyMessage) > 0
 }
 
 func (c *Bot) OnlyReply(ctx *rosm.Ctx) bool {

@@ -38,6 +38,7 @@ type Event struct {
 	NativeMessage  json.RawMessage `json:"message"`
 	IsToMe         bool            `json:"-"`
 	ReplyMessageID string          `json:"-"`
+	ReplyMessage   message.Message `json:"-"`
 	RawEvent       gjson.Result    `json:"-"` // raw event
 	AtList         []string        `json:"-"`
 }

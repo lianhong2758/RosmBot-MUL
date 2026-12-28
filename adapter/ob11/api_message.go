@@ -106,11 +106,27 @@ func DeleteMessage(ctx *rosm.Ctx, messageID string) {
 
 // ResolveReply 只解析引用的消息段，不依赖发送者资料。
 func (b *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
-	rsp, err := Call(ctx, "get_msg", Params{"message_id": ctx.ReplyID})
+	params := Params{"message_id": ctx.ReplyMessageID}
+	if id, err := strconv.ParseInt(ctx.ReplyMessageID, 10, 64); err == nil && ctx.GuildID == "" {
+		params["message_id"] = id
+	}
+	rsp, err := Call(ctx, "get_msg", params)
 	if err != nil {
 		return nil
 	}
-	return ParseMessage([]byte(rsp.Data.Get("message").Raw))
+	segments := ParseMessage([]byte(rsp.Data.Get("message").Raw))
+	// 部分实现仅在 raw_message 中返回原文，优先保留结构化消息中的附件。
+	if raw := rsp.Data.Get("raw_message").String(); raw != "" {
+		if len(segments) == 0 {
+			return ParseMessageFromString(raw)
+		}
+		if body, _ := rosm.MatchText(segments, nil); body == "" {
+			if text, _ := rosm.MatchText(ParseMessageFromString(raw), nil); text != "" {
+				segments = append(segments, message.Text(text))
+			}
+		}
+	}
+	return segments
 }
 
 // GetMessage 获取消息

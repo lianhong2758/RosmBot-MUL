@@ -198,7 +198,7 @@ func (bot *Bot) receive(w http.ResponseWriter, r *http.Request) {
 		GroupID: input.GroupID, GuildID: input.GuildID, GroupName: "本地测试",
 		User:      rosm.User{ID: input.UserID, Name: input.UserName, Role: input.Role},
 		MessageID: id, IsAtMe: named || input.AtMe || strings.HasPrefix(input.GroupID, "-"),
-		Message: body, ReplyID: input.ReplyTo, Raw: input,
+		Message: body, ReplyMessageID: input.ReplyTo, Raw: input,
 	}).WithContext(bot.lifetime)
 	go func() {
 		defer func() { <-bot.active; bot.hub.publish(packet{Kind: "done", MessageID: id}) }()

@@ -58,6 +58,9 @@ func collectInput(c *rosm.Ctx, raw string) (msg, error) {
 		m.Content = strings.TrimSpace(m.Content + "\n" + withQuote(next, strings.TrimSpace(caption)))
 	}
 	if m.Content == "" && len(m.Attachments) == 0 {
+		if c.ReplyMessageID != "" || len(c.ReplyMessage) > 0 {
+			return msg{}, errors.New("未能读取引用消息的文字或附件，请重新引用或直接发送内容")
+		}
 		return msg{}, errors.New("请在 // 后输入内容")
 	}
 	return m, nil

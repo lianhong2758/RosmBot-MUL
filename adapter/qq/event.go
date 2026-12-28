@@ -64,7 +64,7 @@ func (c *Bot) event(p *WebsocketPayload, self string) *rosm.Ctx {
 		e.User.ID = r.Author.ID
 		e.User.Name = r.Author.Username
 		e.MessageID = r.ID
-		e.ReplyID = r.MessageReference.MessageID
+		e.ReplyMessageID = r.MessageReference.MessageID
 		e.IsPrivate = p.T == "DIRECT_MESSAGE_CREATE"
 		e.Message, e.IsAtMe = guildMessage(r, self)
 	default:
@@ -84,7 +84,7 @@ func (c *Bot) ResolveReply(ctx *rosm.Ctx) message.Message {
 	if ctx.GuildID == "" {
 		return nil
 	}
-	path := "/channels/" + url.PathEscape(ctx.GroupID) + "/messages/" + url.PathEscape(ctx.ReplyID)
+	path := "/channels/" + url.PathEscape(ctx.GroupID) + "/messages/" + url.PathEscape(ctx.ReplyMessageID)
 	var raw RawGuildMessage
 	if c.call(ctx.Context(), "GET", path, nil, &raw) != nil {
 		return nil

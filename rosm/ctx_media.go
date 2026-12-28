@@ -27,24 +27,30 @@ type replyCache struct {
 }
 
 func (ctx *Ctx) replyMessage() message.Message {
-	if ctx.ReplyID == "" {
-		return nil
-	}
 	resolver, ok := ctx.Bot.(ReplyResolver)
-	if !ok {
-		return nil
+	if ctx.ReplyMessageID == "" || !ok {
+		return ctx.ReplyMessage
 	}
 	// 同一事件的等待规则和多次附件查询共用一次平台请求。
+	var reply message.Message
 	if ctx.reply == nil {
-		return resolver.ResolveReply(ctx)
+		reply = resolver.ResolveReply(ctx)
+	} else {
+		ctx.reply.once.Do(func() { ctx.reply.message = resolver.ResolveReply(ctx) })
+		reply = ctx.reply.message
 	}
-	ctx.reply.once.Do(func() { ctx.reply.message = resolver.ResolveReply(ctx) })
-	return ctx.reply.message
+	if len(reply) == 0 {
+		return ctx.ReplyMessage
+	}
+	return reply
 }
 
 // GetReplyText 返回直接引用的正文，与附件查询共用缓存。
 func (ctx *Ctx) GetReplyText() string {
 	body, _ := MatchText(ctx.replyMessage(), nil)
+	if body == "" {
+		body, _ = MatchText(ctx.ReplyMessage, nil)
+	}
 	return body
 }
 
