@@ -6,7 +6,7 @@ require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/RomiChan/websocket v1.4.3-0.20220227141055-9b2c6168c9c5
 	github.com/google/uuid v1.6.0
-	github.com/lianhong2758/gmd v0.0.0-20261228134411-e5b7df74a81e
+	github.com/lianhong2758/gmd v0.0.0-20261229083123-df250d058d86
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sirupsen/logrus v1.10.2
 	github.com/tidwall/gjson v1.22.1
