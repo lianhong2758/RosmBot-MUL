@@ -291,7 +291,9 @@ func init() {
 			} else {
 				md += fmt.Sprintf("\n\n---\n\n本次消耗Token：%d + %d = %d", usage.Input, usage.Output, usage.Input+usage.Output)
 			}
-			if !c.SendMarkdownImage(md) {
+			if c.SendMarkdownImage(md) {
+				sendReplyLinks(c, reply)
+			} else {
 				c.Send(message.Text(reply))
 			}
 		})
