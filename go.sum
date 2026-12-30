@@ -54,6 +54,8 @@ github.com/lianhong2758/gmd v0.0.0-20261229085706-80f4f8347946 h1:2n5rxCWxcRWNAN
 github.com/lianhong2758/gmd v0.0.0-20261229085706-80f4f8347946/go.mod h1:zFI2kCuuOz6eioKZ0iGsohXEurPdK2W1kZQkkUALBak=
 github.com/lianhong2758/gmd v0.0.0-20261229155403-79626793c583 h1:/69Zlis4jbChWggsXjlzsZWOrzU5Lcf29Hs6smWzdRA=
 github.com/lianhong2758/gmd v0.0.0-20261229155403-79626793c583/go.mod h1:zFI2kCuuOz6eioKZ0iGsohXEurPdK2W1kZQkkUALBak=
+github.com/lianhong2758/gmd v0.0.0-20261230092044-d14a54a17a0e h1:whhPZZyORu5UdAESVilszWWMkoPRB0gsJFX18CLXaRQ=
+github.com/lianhong2758/gmd v0.0.0-20261230092044-d14a54a17a0e/go.mod h1:zFI2kCuuOz6eioKZ0iGsohXEurPdK2W1kZQkkUALBak=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
 github.com/ncruces/go-strftime v1.2.2 h1:EljmgLkZ6IyiDMzRD5fhgaHsXaZyoa7ZTI06o9RXrLI=
