@@ -21,7 +21,7 @@ func init() {
 	p.OnWord("自检").AtMe().NoAt().Description("@机器人 查看运行状态").Handle(func(c *rosm.Ctx) {
 		md := report()
 		if !c.SendMarkdownImageWidth(md, 1200) {
-			c.Send(message.Reply(), message.Text(md))
+			c.Send(message.Reply(), message.Text(textReport(md)))
 		}
 	})
 }
@@ -137,8 +137,10 @@ func label(s string) string {
 	}
 	return "未获取"
 }
+func validPercent(v *float64) bool { return v != nil && *v >= 0 && *v <= 100 }
+
 func percent(v *float64) string {
-	if v == nil || *v > 100 || *v < 0 {
+	if !validPercent(v) {
 		return "—"
 	}
 	return fmt.Sprintf("%.1f%%", *v)
