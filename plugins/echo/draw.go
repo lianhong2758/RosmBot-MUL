@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/container"
 	"github.com/lianhong2758/gmd/extension/echarts"
 	"github.com/lianhong2758/gmd/extension/latex"
 	"github.com/lianhong2758/gmd/extension/mermaid"
@@ -55,7 +56,7 @@ func newRenderer(font string, width int) (*gmd.Renderer, error) {
 		ImageScaler:    draw.BiLinear,
 		Strict:         false,
 		EmojiFont:      emojiFont,
-		Extensions:     []gmd.Extension{latex.New(), mermaid.New(), echarts.New()},
+		Extensions:     []gmd.Extension{latex.New(), mermaid.New(), echarts.New(), container.New()},
 		Warn:           func(err error) { logrus.Warnln("[gmd] Warn: ", err) },
 	}
 	return gmd.New(opts)
